@@ -9,6 +9,7 @@ import {
   uciMoveParams,
 } from "@/lib/chess";
 import { getLineWinPercentage } from "@/lib/engine/helpers/winPercentage";
+import { analyzeMove, describeMotifs, the, theOn, tryUci } from "./tactics";
 
 export interface ClassInfo {
   label: string;
@@ -59,8 +60,6 @@ export const RETRY_CLASSES = [
 ];
 
 const PIECE = { p: "peón", n: "caballo", b: "alfil", r: "torre", q: "dama", k: "rey" } as const;
-const withArticle = (t: keyof typeof PIECE) =>
-  `${t === "q" || t === "r" ? "la" : "el"} ${PIECE[t]}`;
 
 const lostLabel = (v: number) =>
   v >= 8 ? "la dama" : v >= 5 ? "una torre" : v >= 3 ? "una pieza" : v >= 2 ? "dos peones" : "un peón";
@@ -109,10 +108,23 @@ const materialFor = (fen: string, side: "w" | "b") => {
   return side === "w" ? d : -d;
 };
 
+/** Material al final de la línea, sin contar ganancias que se devuelven al instante. */
 const materialAfterLine = (fen: string, uci: string[], plies: number, side: "w" | "b") => {
   const moves = playUciLine(fen, uci, plies);
-  const last = moves.at(-1)?.after ?? fen;
-  return materialFor(last, side);
+  const base = materialFor(fen, side);
+  if (!moves.length) return base;
+  const last = materialFor(moves.at(-1)!.after, side) - base;
+  const prev = moves.length > 1 ? materialFor(moves.at(-2)!.after, side) - base : last;
+  const stable = Math.abs(last) <= Math.abs(prev) ? last : prev;
+  return base + (Math.sign(last) === Math.sign(prev) ? stable : 0);
+};
+
+/** ¿La línea es una serie de jaques que termina en tablas? */
+const isPerpetual = (fen: string, uci: string[], line?: LineEval) => {
+  if (!line || line.mate !== undefined || Math.abs(line.cp ?? 99) > 30) return false;
+  const moves = playUciLine(fen, uci, 6);
+  const mine = moves.filter((_, i) => i % 2 === 0);
+  return mine.length >= 2 && mine.every((m) => m.san.includes("+"));
 };
 
 const winFor = (pos: PositionEval | undefined, side: "w" | "b") => {
@@ -142,81 +154,205 @@ const hangingCapture = (fenAfter: string, pv: string[], side: "w" | "b") => {
 
 export interface MoveContext {
   move: Move; // jugada k (historia verbose)
+  prevMove?: Move; // jugada k-1
   before: PositionEval | undefined; // posición k-1
   after: PositionEval | undefined; // posición k
 }
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/** Cómo está la posición para quien movió, en palabras. */
+export const standing = (win: number) =>
+  win >= 97
+    ? "la partida está ganada"
+    : win >= 82
+      ? "tienes una gran ventaja"
+      : win >= 64
+        ? "tienes ventaja"
+        : win >= 55
+          ? "estás un poco mejor"
+          : win > 45
+            ? "la posición está igualada"
+            : win > 36
+              ? "estás un poco peor"
+              : win > 18
+                ? "estás en desventaja"
+                : win > 3
+                  ? "estás en serios problemas"
+                  : "la partida está perdida";
+
+const withIdea = (lead: string, idea?: string) =>
+  idea ? `${lead}: ${low(idea)}` : `${lead}.`;
+
+const VAL_OF = (t: string) => ({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 })[t] ?? 0;
+
+/** Descripción de la respuesta del rival (en tercera persona). */
+const describeReply = (reply: Move, prev: Move) => {
+  const m = analyzeMove(reply, prev);
+  if (m.mate) return `Tu rival da mate con ${reply.san}.`;
+  if (m.check && m.capture) return `Tu rival responde ${reply.san}, capturando ${the(m.capture)} con jaque.`;
+  if (m.fork) {
+    const [a, b] = m.fork;
+    return `Tu rival responde ${reply.san}, una horquilla sobre ${theOn(a.type, a.sq)} y ${theOn(b.type, b.sq)}.`;
+  }
+  if (m.pin) {
+    const behind = m.pin.behind.type === "k" ? "el rey" : the(m.pin.behind.type);
+    return `Tu rival responde ${reply.san} y clava ${theOn(m.pin.pinned.type, m.pin.pinned.sq)} contra ${behind}.`;
+  }
+  if (m.discoveredCheck) return `Tu rival responde ${reply.san} con jaque descubierto.`;
+  if (m.discoveredThreat)
+    return `Tu rival responde ${reply.san} y descubre un ataque sobre ${theOn(m.discoveredThreat.type, m.discoveredThreat.sq)}.`;
+  if (m.capture) return `Tu rival responde ${reply.san} y captura ${the(m.capture)}.`;
+  if (m.threat) return `Tu rival responde ${reply.san} y ataca ${theOn(m.threat.type, m.threat.sq)}.`;
+  if (m.check) return `Tu rival responde ${reply.san} con jaque.`;
+  return `Tu rival responde ${reply.san}.`;
+};
+
 /** Frase principal: por qué la jugada recibió su clasificación. */
-export function explainMove({ move, before, after }: MoveContext): string {
+export function explainMove({ move, prevMove, before, after }: MoveContext): string {
   const side = move.color;
   const cls = after?.moveClassification;
   const afterChess = new Chess(move.after);
-  if (afterChess.isCheckmate()) return "¡Jaque mate! Bien jugado.";
-  if (afterChess.isStalemate()) return "Ahogado: la partida termina en tablas.";
-  if (afterChess.isThreefoldRepetition()) return "Repetición de posición: la partida es tablas.";
+  if (afterChess.isCheckmate()) return "¡Jaque mate! Partida terminada.";
+  if (afterChess.isStalemate()) return "Ahogado: el rival no tiene jugadas y la partida es tablas.";
+  if (afterChess.isThreefoldRepetition())
+    return "La posición se repite por tercera vez: la partida termina en tablas.";
+
+  const motifs = analyzeMove(move, prevMove);
+  const idea = describeMotifs(motifs, move.san);
 
   const bestUci = before?.bestMove ?? before?.lines?.[0]?.pv?.[0];
-  const bestSan = bestUci ? lineToSan(move.before, [bestUci], 1)[0] : undefined;
+  const bestUciFmt = bestUci ? formatUciPv(move.before, [bestUci])[0] : undefined;
+  const bestMove = bestUciFmt ? tryUci(move.before, bestUciFmt) : undefined;
+  const bestSan = bestMove?.san;
+  const bestIdea = bestMove ? describeMotifs(analyzeMove(bestMove, prevMove), bestMove.san) : undefined;
+  // Idea de la línea: la siguiente jugada propia en la línea del motor
+  const bestLineMoves = playUciLine(move.before, before?.lines?.[0]?.pv ?? [], 3);
+  const nextOwn = bestLineMoves[2];
+  const nextIdea = nextOwn ? describeMotifs(analyzeMove(nextOwn, bestLineMoves[1]), nextOwn.san) : undefined;
+  const followUp = !bestIdea && nextOwn && nextIdea ? ` La idea era seguir con ${nextOwn.san}: ${nextIdea.charAt(0).toLowerCase() + nextIdea.slice(1)}` : "";
 
-  switch (cls) {
-    case MoveClassification.Opening:
-      return after?.opening
-        ? `Jugada de teoría: ${after.opening}.`
-        : "Una jugada conocida de la teoría de aperturas.";
-    case MoveClassification.Forced:
-      return "Era la única jugada posible.";
-    case MoveClassification.Splendid:
-      return "¡Un sacrificio! Entregas material a cambio de una gran posición.";
-    case MoveClassification.Perfect:
-      return "La única jugada que mantiene tu posición. Las demás eran claramente peores.";
-  }
-
-  const mateBefore = mateFor(before, side);
-  const mateAfter = mateFor(after, side);
   const winBefore = winFor(before, side);
   const winAfter = winFor(after, side);
+  const mateBefore = mateFor(before, side);
+  const mateAfter = mateFor(after, side);
   const pvAfter = after?.lines?.[0]?.pv ?? [];
   const pvBest = before?.lines?.[0]?.pv ?? [];
+  const replyLine = playUciLine(move.after, pvAfter, 4);
+  const reply = replyLine[0];
   const matNow = materialFor(move.after, side);
   const lost = matNow - materialAfterLine(move.after, pvAfter, 6, side);
-  const matBefore = materialFor(move.before, side);
-  const couldWin = materialAfterLine(move.before, pvBest, 7, side) - matBefore;
+  const couldWin =
+    materialAfterLine(move.before, pvBest, 7, side) - materialFor(move.before, side);
 
-  if (cls === MoveClassification.Best || cls === MoveClassification.Excellent || cls === MoveClassification.Okay) {
-    const parts: string[] = [];
-    if (mateAfter && mateAfter > 0) parts.push(`Vas camino al mate en ${mateAfter}.`);
-    else if (move.san.includes("+")) parts.push("Das jaque y mantienes la iniciativa.");
-    else if (move.captured) parts.push(`Capturas ${withArticle(move.captured)}.`);
-    else if (move.flags.includes("k") || move.flags.includes("q")) parts.push("Enrocas y pones tu rey a salvo.");
-    else if (cls === MoveClassification.Best) parts.push("La jugada que recomienda el motor.");
-    else parts.push("Una jugada sólida.");
-    if (cls !== MoveClassification.Best && bestSan) parts.push(`La mejor era ${bestSan}.`);
-    return parts.join(" ");
+  switch (cls) {
+    case MoveClassification.Opening: {
+      const name = after?.opening ? `Jugada de teoría (${after.opening}).` : "Jugada de teoría de aperturas.";
+      return idea ? `${name} ${idea}` : name;
+    }
+    case MoveClassification.Forced:
+      return "Era la única jugada legal.";
+    case MoveClassification.Splendid: {
+      const given = motifs.hangs?.type ?? move.piece;
+      const why =
+        mateAfter && mateAfter > 0
+          ? `Hay mate en ${mateAfter}.`
+          : isPerpetual(move.after, pvAfter.slice(1), after?.lines?.[0]) ||
+              (winAfter <= 58 && winAfter >= 42 && winBefore <= 58)
+            ? "A cambio consigues jaques continuos y salvas la partida."
+            : `A cambio, ${standing(winAfter)}.`;
+      return `¡Sacrificas ${the(given)}! ${why}`;
+    }
+    case MoveClassification.Perfect: {
+      if (motifs.check && isPerpetual(move.before, pvBest, before?.lines?.[0]))
+        return "Jaque perpetuo: el rey rival no puede escapar de los jaques y la partida será tablas.";
+      const lead =
+        winAfter <= 58 && winBefore <= 58
+          ? "La única jugada que mantiene el equilibrio"
+          : winBefore < 45
+            ? "La única jugada que te salva"
+            : "La única jugada que mantiene tu ventaja";
+      return withIdea(lead, idea);
+    }
+    case MoveClassification.Best: {
+      if (motifs.check && isPerpetual(move.before, pvBest, before?.lines?.[0]))
+        return "Sigue el jaque perpetuo: la partida termina en tablas.";
+      if (mateAfter && mateAfter > 0) return `${idea ? idea + " " : ""}Hay mate en ${mateAfter}.`;
+      return idea ?? `La jugada del motor: ${standing(winAfter)}.`;
+    }
+    case MoveClassification.Excellent:
+    case MoveClassification.Okay: {
+      const first = idea ?? (cls === MoveClassification.Excellent ? "Muy cerca de la mejor." : "Una jugada razonable.");
+      if (!bestSan) return first;
+      return `${first} ${withIdea(`La mejor era ${bestSan}`, bestIdea)}`;
+    }
   }
 
-  // Jugadas malas
-  if (mateAfter && mateAfter < 0) return `Esto permite mate en ${-mateAfter}.`;
+  // ---- Jugadas malas: Imprecisión, Error, Fallo, Error grave ----
+  const tail = bestSan ? ` ${withIdea(`Mejor era ${bestSan}`, bestIdea)}${followUp}` : "";
+
+  if (mateAfter && mateAfter < 0)
+    return `Esto permite mate en ${-mateAfter}${reply ? `, empezando con ${reply.san}` : ""}.${tail}`;
+
   if (mateBefore && mateBefore > 0 && !(mateAfter && mateAfter > 0))
-    return `Había mate en ${mateBefore} y se escapa.`;
+    return `Había mate en ${mateBefore}${bestSan ? ` empezando con ${bestSan}` : ""}.`;
+
   if (cls === MoveClassification.Miss) {
-    if (couldWin >= 2) return `Tu rival se equivocó y podías ganar ${lostLabel(couldWin)}.`;
-    return "Tu rival se equivocó y no lo aprovechaste.";
+    const lead = `Tu rival se equivocó y ${bestSan ?? "otra jugada"} lo castigaba`;
+    if (couldWin >= 2) return `${lead}, ganando ${lostLabel(couldWin)}.${bestIdea ? " " + bestIdea : ""}`;
+    if (bestIdea) return withIdea(lead, bestIdea);
+    return `${lead}: con ella ${standing(winBefore)}; ahora ${standing(winAfter)}.${followUp}`;
   }
-  if (winBefore >= 85 && winAfter <= 60) return "Tenías la partida ganada y se te escapa la ventaja.";
+
+  if (motifs.hangs && reply?.to === motifs.hangs.sq)
+    return `Dejas ${theOn(motifs.hangs.type, motifs.hangs.sq)} sin defensa y tu rival lo captura con ${reply.san}.${tail}`;
+
   const hang = hangingCapture(move.after, pvAfter, side);
-  if (hang) return `Esto deja ${withArticle(hang.piece)} sin defensa: tu rival lo captura con ${hang.reply.san}.`;
-  if (lost >= 1) return `Así pierdes ${lostLabel(lost)}.`;
-  if (couldWin >= 2 && cls !== MoveClassification.Inaccuracy)
-    return `Había una jugada que ganaba ${lostLabel(couldWin)}.`;
-  if (cls === MoveClassification.Inaccuracy) return "Hay una jugada más precisa.";
-  return "Esto empeora bastante tu posición.";
+  if (hang) return `Esto deja ${the(hang.piece)} sin defensa: tu rival lo captura con ${hang.reply.san}.${tail}`;
+
+  if (reply && lost >= 1) {
+    const rm = analyzeMove(reply, move);
+    if (rm.capture && !rm.check && VAL_OF(rm.capture) >= lost)
+      return `Tu rival responde ${reply.san} y gana ${the(rm.capture)}.${tail}`;
+    const r = describeReply(reply, move).replace(/\.$/, "");
+    if ((winBefore - winAfter >= 25 || winAfter <= 10) && lost <= 2)
+      return `${r}. Ahora ${standing(winAfter)}.${tail}`;
+    return `${r}. Al final, pierdes ${lostLabel(lost)}.${tail}`;
+  }
+
+  if (winBefore >= 82 && winAfter <= 60)
+    return `Tenías la partida ganada y se te escapa: ahora ${standing(winAfter)}.${tail}`;
+
+  if (couldWin >= 2)
+    return bestSan
+      ? withIdea(`Con ${bestSan} ganabas ${lostLabel(couldWin)}`, bestIdea) + (bestIdea ? "" : followUp)
+      : `Había una jugada que ganaba ${lostLabel(couldWin)}.`;
+
+  if (reply) {
+    const replyM = analyzeMove(reply, move);
+    if (replyM.fork || replyM.pin || replyM.discoveredThreat || replyM.threat)
+      return `${describeReply(reply, move)}${tail}`;
+  }
+
+  if (cls === MoveClassification.Inaccuracy)
+    return bestSan
+      ? `Había algo más preciso. ${withIdea(`La mejor era ${bestSan}`, bestIdea)}${followUp}`
+      : "Había algo más preciso.";
+
+  const sb = standing(winBefore);
+  const sa = standing(winAfter);
+  if (sb === sa || (winBefore > 55 && winAfter > 55))
+    return `${winBefore > 55 ? "Pierdes buena parte de tu ventaja" : "Tu posición empeora"}: ${sa}.${tail}`;
+  return `Antes ${sb}; después de esta jugada, ${sa}.${tail}`;
 }
 
 /** Explicación de la mejor jugada (botón "Mejor"). */
-export function explainBest(fenBefore: string, before: PositionEval | undefined): {
-  san?: string;
-  text: string;
-} {
+export function explainBest(
+  fenBefore: string,
+  before: PositionEval | undefined,
+  prevMove?: Move
+): { san?: string; text: string } {
   const pv = before?.lines?.[0]?.pv ?? [];
   if (!pv.length) return { text: "No hay una jugada mejor que mostrar." };
   const moves = playUciLine(fenBefore, pv, 8);
@@ -225,13 +361,19 @@ export function explainBest(fenBefore: string, before: PositionEval | undefined)
   const side = first.color;
   const mate = mateFor(before, side);
   const gain = materialAfterLine(fenBefore, pv, 7, side) - materialFor(fenBefore, side);
-  let text: string;
-  if (mate && mate > 0) text = `Fuerza mate en ${mate}.`;
-  else if (gain >= 2) text = `Gana ${lostLabel(gain)}.`;
-  else if (first.san.includes("+")) text = "Ataca al rey y gana la iniciativa.";
-  else if (first.captured) text = `Captura ${withArticle(first.captured)} con ventaja.`;
-  else text = "Mejora tu posición y mantiene la presión.";
-  return { san: first.san, text };
+  const idea = describeMotifs(analyzeMove(first, prevMove), first.san);
+  const parts: string[] = [];
+  if (idea) parts.push(idea);
+  else if (moves[2]) {
+    const nIdea = describeMotifs(analyzeMove(moves[2], moves[1]), moves[2].san);
+    if (nIdea) parts.push(`La idea es seguir con ${moves[2].san}: ${low(nIdea)}`);
+  }
+  if (first.san.includes("+") && isPerpetual(fenBefore, pv, before?.lines?.[0]))
+    return { san: first.san, text: "Jaque perpetuo: la partida termina en tablas." };
+  if (mate && mate > 0) parts.push(`Fuerza mate en ${mate}.`);
+  else if (gain >= 2) parts.push(`Al final de la línea ganas ${lostLabel(gain)}.`);
+  else parts.push(`Con ella ${standing(winFor(before, side))}.`);
+  return { san: first.san, text: parts.join(" ") };
 }
 
 /** Explicación de lo que pasa después de la jugada (botón "Explicar"). */
@@ -239,27 +381,25 @@ export function explainContinuation({ move, before, after }: MoveContext): strin
   const pv = after?.lines?.[0]?.pv ?? [];
   if (!pv.length) return "No hay continuación que mostrar.";
   const side = move.color;
-  const cls = after?.moveClassification;
   const moves = playUciLine(move.after, pv, 6);
   const reply = moves[0];
   if (!reply) return "No hay continuación que mostrar.";
   const lost = materialFor(move.after, side) - materialAfterLine(move.after, pv, 6, side);
   const mate = mateFor(after, side);
-  const bad = cls && RETRY_CLASSES.includes(cls);
+  const parts: string[] = [describeReply(reply, move)];
 
-  if (mate && mate < 0) return `Tu rival responde ${reply.san} y tiene mate en ${-mate}.`;
-  if (mate && mate > 0) return `Después de ${reply.san}, tienes mate en ${mate}.`;
-  if (bad) {
-    const hang = hangingCapture(move.after, pv, side);
-    if (hang) return `Tu rival responde ${reply.san} y gana ${withArticle(hang.piece)}.`;
-    if (lost >= 1)
-      return `Tu rival responde ${reply.san} y gana ${lostLabel(lost)}.`;
-    return `Tu rival responde ${reply.san} y su posición mejora.`;
+  const mine = moves[1];
+  if (mine) {
+    const idea = describeMotifs(analyzeMove(mine, reply), mine.san);
+    parts.push(idea ? `Tu mejor respuesta es ${mine.san}: ${low(idea)}` : `Tu mejor respuesta es ${mine.san}.`);
   }
-  const gain = -lost;
-  if (gain >= 2) return `La idea: tras ${reply.san}, ganas ${lostLabel(gain)}.`;
+  if (mate && mate < 0) parts.push(`Tu rival tiene mate en ${-mate}.`);
+  else if (mate && mate > 0) parts.push(`Tienes mate en ${mate}.`);
+  else if (lost >= 1) parts.push(`Al final de la línea pierdes ${lostLabel(lost)}.`);
+  else if (-lost >= 2) parts.push(`Al final de la línea ganas ${lostLabel(-lost)}.`);
+  else parts.push(cap(`${standing(winFor(after, side))}.`));
   void before;
-  return `Lo esperado es ${reply.san}, y la partida sigue equilibrada para ti.`;
+  return parts.join(" ");
 }
 
 export function summaryMessage(positions: PositionEval[]): string {

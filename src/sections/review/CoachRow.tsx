@@ -16,6 +16,7 @@ export default function CoachRow({ icon, title, evalLabel, children, big }: Prop
     <Stack direction="row" alignItems="flex-end" spacing={1.5} width="100%">
       <CoachAvatar size={big ? 76 : 62} />
       <Box
+        data-coach="bubble"
         sx={{
           position: "relative",
           flex: 1,

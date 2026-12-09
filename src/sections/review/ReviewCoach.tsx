@@ -82,8 +82,9 @@ function LineChips({
 }
 
 export default function ReviewCoach() {
-  const { state, k, move, before, after, bestLine, afterLine, playedIsBest, isExploring, actions } =
+  const { state, k, move, before, after, bestLine, afterLine, playedIsBest, isExploring, actions, history } =
     useReview();
+  const prevMove = k > 1 ? history[k - 2] : undefined;
   const current = useAtomValue(currentPositionAtom);
   const board = useAtomValue(boardAtom);
 
@@ -108,7 +109,7 @@ export default function ReviewCoach() {
   }
 
   if (state.sub === "best") {
-    const best = explainBest(move.before, before);
+    const best = explainBest(move.before, before, prevMove);
     return (
       <CoachRow
         icon={<ClassIcon cls={MoveClassification.Best} />}
@@ -140,7 +141,7 @@ export default function ReviewCoach() {
         }
         evalLabel={after?.lines?.[0] ? evalLabel(after.lines[0]) : undefined}
       >
-        {explainContinuation({ move, before, after })}
+        {explainContinuation({ move, prevMove, before, after })}
         <LineChips fen={move.after} uci={afterLine} step={state.step} onStep={actions.setStep} />
       </CoachRow>
     );
@@ -184,7 +185,7 @@ export default function ReviewCoach() {
       evalLabel={after?.lines?.[0] ? evalLabel(after.lines[0]) : undefined}
     >
       <Typography component="span" fontSize="inherit" fontWeight="inherit">
-        {explainMove({ move, before, after })}
+        {explainMove({ move, prevMove, before, after })}
       </Typography>
       {k === 0 && null}
     </CoachRow>
