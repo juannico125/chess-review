@@ -8,12 +8,20 @@ interface Props {
   evalLabel?: string;
   children?: ReactNode;
   big?: boolean;
+  /** Alto fijo (px) para que el tablero no salte al cambiar de jugada. */
+  fixedHeight?: number;
 }
 
 /** Fila del coach: avatar + globo blanco con título, evaluación y explicación. */
-export default function CoachRow({ icon, title, evalLabel, children, big }: Props) {
+export default function CoachRow({ icon, title, evalLabel, children, big, fixedHeight }: Props) {
   return (
-    <Stack direction="row" alignItems="flex-end" spacing={1.5} width="100%">
+    <Stack
+      direction="row"
+      alignItems="flex-end"
+      spacing={1.5}
+      width="100%"
+      sx={fixedHeight ? { height: fixedHeight, flexShrink: 0 } : undefined}
+    >
       <CoachAvatar size={big ? 76 : 62} />
       <Box
         data-coach="bubble"
@@ -28,6 +36,9 @@ export default function CoachRow({ icon, title, evalLabel, children, big }: Prop
           py: { xs: 1.2, sm: 1.6 },
           boxShadow: "0 4px 14px rgba(0,0,0,.28)",
           minHeight: big ? 72 : 64,
+          ...(fixedHeight
+            ? { height: fixedHeight - 4, overflowY: "auto", overscrollBehavior: "contain" }
+            : {}),
           "&::before": {
             content: '""',
             position: "absolute",

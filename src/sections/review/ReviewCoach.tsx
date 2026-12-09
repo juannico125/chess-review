@@ -81,7 +81,7 @@ function LineChips({
   );
 }
 
-export default function ReviewCoach() {
+export default function ReviewCoach({ fixedHeight }: { fixedHeight?: number } = {}) {
   const { state, k, move, before, after, bestLine, afterLine, playedIsBest, isExploring, actions, history } =
     useReview();
   const prevMove = k > 1 ? history[k - 2] : undefined;
@@ -89,7 +89,7 @@ export default function ReviewCoach() {
   const board = useAtomValue(boardAtom);
 
   if (!move) {
-    return <CoachRow title="Posición inicial">Toca «Siguiente» para empezar la revisión.</CoachRow>;
+    return <CoachRow fixedHeight={fixedHeight} title="Posición inicial">Toca «Siguiente» para empezar la revisión.</CoachRow>;
   }
 
   const side = move.color === "w" ? "las blancas" : "las negras";
@@ -98,7 +98,7 @@ export default function ReviewCoach() {
     const cls = current.eval?.moveClassification;
     const last = current.lastMove;
     return (
-      <CoachRow
+      <CoachRow fixedHeight={fixedHeight}
         icon={cls ? <ClassIcon cls={cls} /> : <Icon icon="mdi:magnify" width={26} color="#5d9139" />}
         title={last && cls ? <><SanText san={last.san} color={last.color} /> {CLASS_INFO[cls].verb}</> : "Explorando…"}
         evalLabel={current.eval?.lines?.[0] ? evalLabel(current.eval.lines[0]) : undefined}
@@ -111,7 +111,7 @@ export default function ReviewCoach() {
   if (state.sub === "best") {
     const best = explainBest(move.before, before, prevMove);
     return (
-      <CoachRow
+      <CoachRow fixedHeight={fixedHeight}
         icon={<ClassIcon cls={MoveClassification.Best} />}
         title={
           best.san ? (
@@ -132,7 +132,7 @@ export default function ReviewCoach() {
 
   if (state.sub === "explain") {
     return (
-      <CoachRow
+      <CoachRow fixedHeight={fixedHeight}
         icon={<Icon icon="mdi:lightbulb-on" width={28} color="#f2b72c" />}
         title={
           <>
@@ -166,7 +166,7 @@ export default function ReviewCoach() {
       wrong: { icon: <ClassIcon cls={MoveClassification.Mistake} />, title: "No es la mejor", text: "Inténtalo otra vez." },
     }[state.retry];
     return (
-      <CoachRow icon={map.icon} title={map.title}>
+      <CoachRow fixedHeight={fixedHeight} icon={map.icon} title={map.title}>
         {map.text}
       </CoachRow>
     );
@@ -175,7 +175,7 @@ export default function ReviewCoach() {
   const cls = after?.moveClassification;
   const info = cls ? CLASS_INFO[cls] : undefined;
   return (
-    <CoachRow
+    <CoachRow fixedHeight={fixedHeight}
       icon={cls ? <ClassIcon cls={cls} /> : undefined}
       title={
         <>

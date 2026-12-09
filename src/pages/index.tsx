@@ -19,7 +19,7 @@ import { Icon } from "@iconify/react";
 import EngineSettingsButton from "@/sections/engineSettings/engineSettingsButton";
 import GraphTab from "@/sections/analysis/panelBody/graphTab";
 import { PageTitle } from "@/components/pageTitle";
-import { Button } from "@mui/material";
+import { Button, IconButton } from "@mui/material";
 import { useReviewSync } from "@/sections/review/useReview";
 import ReviewSummary from "@/sections/review/ReviewSummary";
 import ReviewCoach from "@/sections/review/ReviewCoach";
@@ -53,7 +53,7 @@ export default function GameAnalysis() {
     return (
       <Grid
         container
-        gap={isLgOrGreater ? 4 : 1.5}
+        gap={isLgOrGreater ? 4 : reviewMode === "review" ? 0.5 : 1.5}
         justifyContent="space-evenly"
         alignItems="start"
         sx={{ maxWidth: 1500, mx: "auto" }}
@@ -62,8 +62,16 @@ export default function GameAnalysis() {
         <ReviewEngine />
 
         {!isLgOrGreater && reviewMode === "review" && (
-          <Box width="100%" px={0.5} pt={0.5}>
-            <ReviewCoach />
+          <Box width="100%" px={0.5} pt={0.5} position="relative">
+            <IconButton
+              onClick={review.actions.toSummary}
+              aria-label="Volver al resumen"
+              size="small"
+              sx={{ position: "absolute", top: 4, left: 6, zIndex: 2, color: "#c3c2c1" }}
+            >
+              <Icon icon="mdi:arrow-left" width={26} />
+            </IconButton>
+            <ReviewCoach fixedHeight={150} />
           </Box>
         )}
 
@@ -97,7 +105,7 @@ export default function GameAnalysis() {
             <ReviewSummary />
           ) : (
             <>
-              {isLgOrGreater && <ReviewCoach />}
+              {isLgOrGreater && <ReviewCoach fixedHeight={170} />}
               {isLgOrGreater && (
                 <ReviewGraph
                   positions={gameEval.positions}
