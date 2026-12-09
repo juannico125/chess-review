@@ -47,7 +47,12 @@ const formatDate = (game: Game) => {
 };
 
 const movesCount = (pgn: string) => {
-  const m = pgn.match(/\d+\.(?!\.)/g);
+  // Sin encabezados ni comentarios (Chess.com trae los relojes como {[%clk 0:09:58]})
+  const moves = pgn
+    .replace(/^\s*\[[^\]]*\]\s*$/gm, "")
+    .replace(/\{[^}]*\}/g, " ")
+    .replace(/\([^)]*\)/g, " ");
+  const m = moves.match(/(?:^|\s)(\d+)\.(?!\.)/g);
   return m ? m.length : 0;
 };
 
