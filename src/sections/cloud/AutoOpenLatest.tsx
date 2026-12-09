@@ -33,20 +33,28 @@ export default function AutoOpenLatest() {
     started.current = true;
 
     (async () => {
-      const index = await fetchCloudIndex();
-      const user = getStoredChessComUser() || index?.username || "";
-      if (!user) return;
+      const storedUser = getStoredChessComUser();
+      type Live = Awaited<ReturnType<typeof getChessComUserRecentGames>>[number];
+      const fetchLive = (user: string) =>
+        Promise.race<Live | undefined>([
+          getChessComUserRecentGames(user)
+            .then((g) => g[0])
+            .catch(() => undefined),
+          // No hacemos esperar más de 2,5 s: si Chess.com tarda, usamos lo de GitHub
+          new Promise((res) => setTimeout(() => res(undefined), 2500)),
+        ]);
 
+      const [index, liveEarly] = await Promise.all([
+        fetchCloudIndex(),
+        storedUser ? fetchLive(storedUser) : Promise.resolve(undefined),
+      ]);
+      const user = storedUser || index?.username || "";
+      if (!user) return;
       // Lo más reciente en Chess.com, por si GitHub aún no lo procesó
-      let live: Awaited<ReturnType<typeof getChessComUserRecentGames>>[number] | undefined;
-      try {
-        live = (await getChessComUserRecentGames(user))[0];
-      } catch {
-        live = undefined;
-      }
+      const live = liveEarly ?? (storedUser ? undefined : await fetchLive(user));
 
       const target = live
-        ? index?.games.find((g) => g.id === live!.id)
+        ? index?.games.find((g) => g.id === live.id)
         : index?.games[0];
 
       if (target) {
