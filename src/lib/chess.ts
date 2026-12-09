@@ -18,9 +18,32 @@ export const getEvaluateGameParams = (game: Chess): EvaluateGameParams => {
   return { fens, uciMoves };
 };
 
+/**
+ * Normaliza un PGN pegado por el usuario: saltos de línea de Windows,
+ * espacios sobrantes y la línea en blanco obligatoria entre los
+ * encabezados y las jugadas (Chess.com a veces la omite al copiar).
+ */
+export const normalizePgn = (pgn: string): string => {
+  const lines = pgn.replace(/\r\n?/g, "\n").trim().split("\n");
+  let lastHeader = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*\[[^\]]*\]\s*$/.test(lines[i])) lastHeader = i;
+    else if (lines[i].trim() !== "") break;
+  }
+  if (lastHeader >= 0) {
+    const headers = lines.slice(0, lastHeader + 1).map((l) => l.trim());
+    const moves = lines
+      .slice(lastHeader + 1)
+      .join("\n")
+      .trim();
+    return moves ? `${headers.join("\n")}\n\n${moves}` : headers.join("\n");
+  }
+  return lines.join("\n");
+};
+
 export const getGameFromPgn = (pgn: string): Chess => {
   const game = new Chess();
-  game.loadPgn(pgn);
+  game.loadPgn(normalizePgn(pgn));
 
   return game;
 };

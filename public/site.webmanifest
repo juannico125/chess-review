@@ -3,17 +3,19 @@
   "short_name": "Chesskit",
   "icons": [
     {
-      "src": "/android-chrome-192x192.png",
+      "src": "android-chrome-192x192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/android-chrome-512x512.png",
+      "src": "android-chrome-512x512.png",
       "sizes": "512x512",
       "type": "image/png"
     }
   ],
-  "theme_color": "#5d9948",
-  "background_color": "#ffffff",
-  "display": "standalone"
+  "theme_color": "#262522",
+  "background_color": "#302e2b",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./"
 }

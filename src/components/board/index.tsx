@@ -50,6 +50,18 @@ export default function Board({
   showEvaluationBar = false,
 }: Props) {
   const boardRef = useRef<HTMLDivElement>(null);
+  const [boardHeight, setBoardHeight] = useState<number>();
+
+  // Mide el tablero en vivo para que la barra de evaluación tenga siempre su altura
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (el.offsetHeight) setBoardHeight(el.offsetHeight);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const game = useAtomValue(gameAtom);
   const { playMove } = useChessActions(gameAtom);
   const clickedSquaresAtom = useMemo(() => atom<Square[]>([]), []);
@@ -294,7 +306,7 @@ export default function Board({
     >
       {showEvaluationBar && (
         <EvaluationBar
-          height={boardRef?.current?.offsetHeight || boardSize || 400}
+          height={boardHeight || boardSize || 400}
           boardOrientation={boardOrientation}
           currentPositionAtom={currentPositionAtom}
         />
