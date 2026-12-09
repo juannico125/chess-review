@@ -19,6 +19,8 @@ const MenuOptions = [
     icon: "ri:history-line",
     href: "/database",
   },
+  { text: "Mis estadísticas", icon: "mdi:chart-box-outline", href: "/stats" },
+  { text: "Entrenar", icon: "mdi:target", href: "/train" },
 ];
 
 interface Props {

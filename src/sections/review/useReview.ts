@@ -1,5 +1,6 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useRouter } from "next/router";
 import { Chess, Move } from "chess.js";
 import {
   boardAtom,
@@ -121,6 +122,8 @@ export function useReviewSync() {
   const setBoard = useSetAtom(boardAtom);
   const board = useAtomValue(boardAtom);
   const current = useAtomValue(currentPositionAtom);
+  const router = useRouter();
+  const moveParam = Number(router.query.move);
 
   // Al terminar un análisis (o abrir uno guardado) se muestra el resumen
   const lastEvalRef = useRef<unknown>(undefined);
@@ -129,10 +132,13 @@ export function useReviewSync() {
     lastEvalRef.current = gameEval;
     setState((s) =>
       gameEval
-        ? { ...s, mode: "summary", sub: "move", k: 1, step: 1, retry: "waiting" }
+        ? moveParam > 0
+          ? // Enlace directo a una jugada (desde Estadísticas o Entrenar)
+            { ...s, mode: "review", sub: "move", k: moveParam, step: 1, retry: "waiting", nonce: s.nonce + 1 }
+          : { ...s, mode: "summary", sub: "move", k: 1, step: 1, retry: "waiting" }
         : { ...s, mode: "off" }
     );
-  }, [gameEval, setState]);
+  }, [gameEval, setState, moveParam]);
 
   // Tablero que la revisión colocó (para no confundirlo con uno anterior)
   const builtRef = useRef<{ nonce: number; board: Chess; seen: boolean } | null>(null);

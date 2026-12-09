@@ -411,3 +411,84 @@ export function summaryMessage(positions: PositionEval[]): string {
   if (count(MoveClassification.Perfect) >= 2) return "Encontraste jugadas clave en momentos difíciles. ¡Bien jugado!";
   return "Repasemos juntos las jugadas más importantes de la partida.";
 }
+
+// ---------------- Categorías de error (para estadísticas) ----------------
+export type MistakeCategory =
+  | "hanging"
+  | "fork"
+  | "pin"
+  | "discovered"
+  | "allowsMate"
+  | "missedMate"
+  | "missedPunish"
+  | "missedTactic"
+  | "positional";
+
+export const MISTAKE_LABELS: Record<MistakeCategory, { title: string; tip: string }> = {
+  hanging: {
+    title: "Dejar piezas sin defensa",
+    tip: "Antes de soltar la pieza, mira qué casillas ataca el rival.",
+  },
+  fork: {
+    title: "Caer en horquillas",
+    tip: "Revisa los saltos de caballo y los jaques dobles del rival.",
+  },
+  pin: {
+    title: "Piezas clavadas",
+    tip: "Ojo con alinear el rey o la dama con otra pieza en la misma línea.",
+  },
+  discovered: {
+    title: "Ataques descubiertos",
+    tip: "Cuando el rival mueve una pieza, mira qué línea abre.",
+  },
+  allowsMate: {
+    title: "Permitir mate",
+    tip: "Antes de cada jugada, busca los jaques que tiene el rival.",
+  },
+  missedMate: {
+    title: "No ver un mate",
+    tip: "Revisa siempre tus jaques y capturas: a veces hay mate.",
+  },
+  missedPunish: {
+    title: "No castigar errores del rival",
+    tip: "Después de cada jugada rival, pregunta: ¿qué dejó sin defender?",
+  },
+  missedTactic: {
+    title: "No ver una táctica ganadora",
+    tip: "Busca jaques, capturas y amenazas antes de jugar algo tranquilo.",
+  },
+  positional: {
+    title: "Errores de plan o posición",
+    tip: "Mejora tu peor pieza y no abras tu propio rey sin motivo.",
+  },
+};
+
+/** Clasifica un error (imprecisión, error, fallo o error grave) por su causa. */
+export function categorizeMistake({ move, before, after }: MoveContext): MistakeCategory {
+  const side = move.color;
+  const cls = after?.moveClassification;
+  const mateBefore = mateFor(before, side);
+  const mateAfter = mateFor(after, side);
+  if (mateAfter && mateAfter < 0) return "allowsMate";
+  if (mateBefore && mateBefore > 0 && !(mateAfter && mateAfter > 0)) return "missedMate";
+
+  const pvAfter = after?.lines?.[0]?.pv ?? [];
+  const reply = playUciLine(move.after, pvAfter, 1)[0];
+  const motifs = analyzeMove(move);
+  if ((motifs.hangs && reply?.to === motifs.hangs.sq) || hangingCapture(move.after, pvAfter, side))
+    return "hanging";
+  if (reply) {
+    const rm = analyzeMove(reply, move);
+    if (rm.fork) return "fork";
+    if (rm.pin) return "pin";
+    if (rm.discoveredCheck || rm.discoveredThreat) return "discovered";
+  }
+  if (cls === MoveClassification.Miss) return "missedPunish";
+  const pvBest = before?.lines?.[0]?.pv ?? [];
+  const couldWin =
+    materialAfterLine(move.before, pvBest, 7, side) - materialFor(move.before, side);
+  if (couldWin >= 2) return "missedTactic";
+  const lost = materialFor(move.after, side) - materialAfterLine(move.after, pvAfter, 6, side);
+  if (lost >= 2) return "hanging";
+  return "positional";
+}
