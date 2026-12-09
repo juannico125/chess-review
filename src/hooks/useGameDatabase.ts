@@ -1,4 +1,5 @@
-import { formatGameToDatabase } from "@/lib/chess";
+import { formatGameToDatabase, getGameFromPgn } from "@/lib/chess";
+import { CloudGame } from "@/lib/cloudGames";
 import { GameEval } from "@/types/eval";
 import { Game } from "@/types/game";
 import { Chess } from "chess.js";
@@ -15,6 +16,8 @@ interface GameDatabaseSchema extends DBSchema {
 }
 
 const gamesAtom = atom<Game[]>([]);
+// Las importaciones se hacen de una en una para no duplicar partidas
+let importLock: Promise<unknown> = Promise.resolve();
 const fetchGamesAtom = atom<boolean>(false);
 
 export const useGameDatabase = (shouldFetchGames?: boolean) => {
@@ -102,6 +105,59 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
     [db]
   );
 
+  /** Guarda en el historial una partida pre-analizada (sin duplicar). */
+  const importCloudGame = useCallback(
+    (cloud: CloudGame, endTime?: number): Promise<number | undefined> => {
+      const run = importLock.then(() => importCloudGameNow(cloud, endTime));
+      importLock = run.catch(() => undefined);
+      return run;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [db]
+  );
+
+  const importCloudGameNow = useCallback(
+    async (cloud: CloudGame, endTime?: number): Promise<number | undefined> => {
+      if (!db) return undefined;
+      const all = await db.getAll("games");
+      const byCloud = all.find((g) => g.cloudId === cloud.id);
+      if (byCloud) {
+        if (!byCloud.eval) await db.put("games", { ...byCloud, eval: cloud.eval });
+        return byCloud.id;
+      }
+      const chess = getGameFromPgn(cloud.pgn);
+      const moves = chess.history().join(" ");
+      const byMoves = all.find((g) => {
+        try {
+          return getGameFromPgn(g.pgn).history().join(" ") === moves;
+        } catch {
+          return false;
+        }
+      });
+      if (byMoves) {
+        await db.put("games", { ...byMoves, cloudId: cloud.id, eval: byMoves.eval ?? cloud.eval });
+        return byMoves.id;
+      }
+      const toAdd = {
+        ...formatGameToDatabase(chess),
+        eval: cloud.eval,
+        cloudId: cloud.id,
+        savedAt: endTime ? endTime * 1000 : Date.now(),
+      };
+      return db.add("games", toAdd as Game);
+    },
+    [db]
+  );
+
+  const hasCloudGame = useCallback(
+    async (cloudId: string) => {
+      if (!db) return false;
+      const all = await db.getAll("games");
+      return all.some((g) => g.cloudId === cloudId);
+    },
+    [db]
+  );
+
   const getGame = useCallback(
     async (gameId: number) => {
       if (!db) return undefined;
@@ -143,6 +199,9 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
     addGame,
     setGameEval,
     findGameIdByMoves,
+    importCloudGame,
+    hasCloudGame,
+    reloadGames: loadGames,
     getGame,
     deleteGame,
     games,

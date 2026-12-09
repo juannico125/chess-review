@@ -26,6 +26,7 @@ import ReviewCoach from "@/sections/review/ReviewCoach";
 import ReviewGraph from "@/sections/review/ReviewGraph";
 import { MoveStrip, ReviewActions } from "@/sections/review/ReviewBar";
 import ReviewEngine from "@/sections/review/ReviewEngine";
+import AutoOpenLatest from "@/sections/cloud/AutoOpenLatest";
 
 export default function GameAnalysis() {
   const theme = useTheme();
@@ -118,6 +119,7 @@ export default function GameAnalysis() {
   return (
     <Grid container gap={4} justifyContent="space-evenly" alignItems="start">
       <PageTitle title="Chesskit Game Analysis" />
+      <AutoOpenLatest />
 
       <Board />
 

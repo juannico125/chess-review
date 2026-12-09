@@ -14,6 +14,7 @@ export interface Game {
   termination?: string;
   timeControl?: string;
   savedAt?: number;
+  cloudId?: string;
 }
 
 export interface Player {

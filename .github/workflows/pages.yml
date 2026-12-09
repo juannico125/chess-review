@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Revisa cada 10 minutos si jugaste partidas nuevas en Chess.com
+  schedule:
+    - cron: "*/10 * * * *"
 
 permissions:
   contents: read
@@ -12,11 +15,17 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+env:
+  CHESSCOM_USER: ${{ vars.CHESSCOM_USER || 'nicologames' }}
+  SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,18 +33,47 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+
+      - name: Instalar Stockfish
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq stockfish
+
+      - name: Analizar las últimas partidas de Chess.com
+        id: pre
+        continue-on-error: true
+        run: npx tsx --tsconfig tsconfig.json scripts/precompute.ts
+        env:
+          OUT_DIR: public/analyses
+          MAX_GAMES: 20
+          DEPTH: 16
+
+      - name: ¿Hay que publicar?
+        id: decide
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ steps.pre.outputs.changed }}" = "true" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Sin partidas nuevas: no se vuelve a publicar."
+          fi
+
       - name: Compilar sitio estático
+        if: steps.decide.outputs.deploy == 'true'
         run: npx next build
         env:
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
           NEXT_TELEMETRY_DISABLED: 1
-      - run: touch out/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+
+      - if: steps.decide.outputs.deploy == 'true'
+        run: touch out/.nojekyll
+
+      - if: steps.decide.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: out
 
   deploy:
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

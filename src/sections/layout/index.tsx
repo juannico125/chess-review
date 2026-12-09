@@ -1,6 +1,7 @@
 import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
 import { PropsWithChildren, useMemo } from "react";
 import NavBar from "./NavBar";
+import CloudSync from "@/sections/cloud/CloudSync";
 import { red } from "@mui/material/colors";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { MAIN_THEME_COLOR } from "@/constants";
@@ -60,6 +61,7 @@ export default function Layout({ children }: PropsWithChildren) {
         darkMode={isDarkMode}
         switchDarkMode={() => setDarkMode((val) => !val)}
       />
+      <CloudSync />
       <main style={{ margin: "2vh 1vw" }}>{children}</main>
     </ThemeProvider>
   );

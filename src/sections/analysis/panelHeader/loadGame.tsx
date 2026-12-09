@@ -14,6 +14,7 @@ import { Chess } from "chess.js";
 import { useRouter } from "next/router";
 import { GameEval } from "@/types/eval";
 import { fetchLichessGame } from "@/lib/lichess";
+import { getStoredChessComUser } from "@/lib/cloudGames";
 
 export default function LoadGame() {
   const router = useRouter();
@@ -52,8 +53,10 @@ export default function LoadGame() {
     };
 
     if (gameFromUrl) {
+      const me = getStoredChessComUser().toLowerCase();
       const orientation = !(
-        gameFromUrl.site === "Chesskit.org" && gameFromUrl.black.name === "You"
+        (gameFromUrl.site === "Chesskit.org" && gameFromUrl.black.name === "You") ||
+        (!!me && gameFromUrl.black.name?.toLowerCase() === me)
       );
       resetAndSetGamePgn(gameFromUrl.pgn, orientation, gameFromUrl.eval);
     } else if (typeof lichessGameId === "string" && !!lichessGameId) {
