@@ -5,11 +5,12 @@ import type { DotProps } from "recharts";
 import { CLASSIFICATION_COLORS } from "@/constants";
 import { MoveClassification } from "@/types/enums";
 import { PositionEval } from "@/types/eval";
+import { getLineWinPercentage } from "@/lib/engine/helpers/winPercentage";
 
+// Como Chess.com: solo los momentos clave llevan punto
 const DOT_CLASSES = [
   MoveClassification.Splendid,
   MoveClassification.Perfect,
-  MoveClassification.Inaccuracy,
   MoveClassification.Mistake,
   MoveClassification.Miss,
   MoveClassification.Blunder,
@@ -30,31 +31,47 @@ interface Props {
 
 /** Gráfica de evaluación estilo Chess.com (área blanca sobre fondo oscuro). */
 export default function ReviewGraph({ positions, current, height = 110, onSelect }: Props) {
-  const data: Item[] = useMemo(
-    () =>
-      positions.map((p, i) => {
-        const line = p.lines?.[0];
-        let value = 10;
-        if (line?.mate) value = line.mate > 0 ? 20 : 0;
-        else if (line?.cp !== undefined) value = Math.max(Math.min(line.cp / 100, 10), -10) + 10;
-        return { moveNb: i, value, cls: p.moveClassification };
-      }),
-    [positions]
-  );
+  // Último movimiento de teoría: también lleva punto (marrón), como en Chess.com
+  const lastBook = useMemo(() => {
+    let idx = -1;
+    positions.forEach((p, i) => {
+      if (p.moveClassification === MoveClassification.Opening) idx = i;
+    });
+    return idx;
+  }, [positions]);
+
+  const data: Item[] = useMemo(() => {
+    return positions.map((p, i) => {
+      const line = p.lines?.[0];
+      let value = 50;
+      if (line && (line.cp !== undefined || line.mate !== undefined)) {
+        value = line.mate === 0 ? (i % 2 === 1 ? 100 : 0) : getLineWinPercentage(line);
+      }
+      // Margen para que los puntos no queden cortados en los bordes
+      value = 3 + value * 0.94;
+      const cls =
+        i === lastBook ? MoveClassification.Opening : p.moveClassification;
+      return { moveNb: i, value, cls };
+    });
+  }, [positions, lastBook]);
 
   const renderDot = (props: DotProps & { payload?: Item; key?: string }) => {
     const { cx, cy, payload } = props;
-    if (!payload?.cls || !DOT_CLASSES.includes(payload.cls) || cx === undefined || cy === undefined)
+    const isLastBook = payload?.moveNb === lastBook && lastBook > 0;
+    if (
+      !payload?.cls ||
+      (!DOT_CLASSES.includes(payload.cls) && !isLastBook) ||
+      cx === undefined ||
+      cy === undefined
+    )
       return <svg key={props.key} />;
     return (
       <circle
         key={props.key}
         cx={cx}
         cy={cy}
-        r={5.5}
-        fill={CLASSIFICATION_COLORS[payload.cls]}
-        stroke="#ffffff"
-        strokeWidth={1.2}
+        r={6}
+        fill={isLastBook ? "#d5a47d" : CLASSIFICATION_COLORS[payload.cls]}
       />
     );
   };
@@ -64,8 +81,8 @@ export default function ReviewGraph({ positions, current, height = 110, onSelect
       sx={{
         width: "100%",
         height,
-        backgroundColor: "#403e3b",
-        borderRadius: "10px",
+        backgroundColor: "#403d39",
+        borderRadius: "6px",
         overflow: "hidden",
         cursor: onSelect ? "pointer" : "default",
       }}
@@ -73,27 +90,27 @@ export default function ReviewGraph({ positions, current, height = 110, onSelect
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={data}
-          margin={{ top: 8, left: 0, right: 0, bottom: 0 }}
+          margin={{ top: 0, left: 0, right: 0, bottom: 0 }}
           onClick={(e) => {
             const p = e?.activePayload?.[0]?.payload as Item | undefined;
             if (p && onSelect) onSelect(p.moveNb);
           }}
         >
           <XAxis dataKey="moveNb" hide />
-          <YAxis domain={[0, 20]} hide />
+          <YAxis domain={[0, 100]} hide />
           <Area
-            type="monotone"
+            type="linear"
             dataKey="value"
             stroke="none"
-            fill="#f1f1f1"
+            fill="#f3f3f3"
             fillOpacity={1}
             dot={renderDot}
             activeDot={false}
             isAnimationActive={false}
           />
-          <ReferenceLine y={10} stroke="#8b8987" strokeWidth={1.5} strokeOpacity={0.6} />
+          <ReferenceLine y={50} stroke="#8b8987" strokeWidth={1} strokeOpacity={0.6} />
           {current !== undefined && (
-            <ReferenceLine x={current} stroke="#81b64c" strokeWidth={3} strokeOpacity={0.9} />
+            <ReferenceLine x={current} stroke="#8b8987" strokeWidth={2} strokeOpacity={0.9} />
           )}
         </AreaChart>
       </ResponsiveContainer>
