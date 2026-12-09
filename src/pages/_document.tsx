@@ -10,6 +10,12 @@ export default function Document() {
           href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap"
           rel="stylesheet"
         />
+        <link rel="manifest" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/site.webmanifest`} />
+        <meta name="theme-color" content="#262522" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+        <meta name="apple-mobile-web-app-title" content="Chesskit" />
         <link
           rel="apple-touch-icon"
           sizes="180x180"

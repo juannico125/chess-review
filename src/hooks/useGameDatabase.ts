@@ -57,7 +57,7 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
     async (game: Chess) => {
       if (!db) throw new Error("Database not initialized");
 
-      const gameToAdd = formatGameToDatabase(game);
+      const gameToAdd = { ...formatGameToDatabase(game), savedAt: Date.now() };
       const gameId = await db.add("games", gameToAdd as Game);
 
       loadGames();
@@ -79,6 +79,27 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
       loadGames();
     },
     [db, loadGames]
+  );
+
+  // Busca en el historial una partida con exactamente las mismas jugadas
+  const findGameIdByMoves = useCallback(
+    async (game: Chess) => {
+      if (!db) return undefined;
+      const moves = game.history().join(" ");
+      if (!moves) return undefined;
+      const allGames = await db.getAll("games");
+      const match = allGames.find((g) => {
+        try {
+          const saved = new Chess();
+          saved.loadPgn(g.pgn);
+          return saved.history().join(" ") === moves;
+        } catch {
+          return false;
+        }
+      });
+      return match?.id;
+    },
+    [db]
   );
 
   const getGame = useCallback(
@@ -121,6 +142,7 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
   return {
     addGame,
     setGameEval,
+    findGameIdByMoves,
     getGame,
     deleteGame,
     games,

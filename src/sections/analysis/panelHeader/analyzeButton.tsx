@@ -1,3 +1,4 @@
+import { useRouter } from "next/router";
 import { Icon } from "@iconify/react";
 import {
   engineDepthAtom,
@@ -31,7 +32,9 @@ export default function AnalyzeButton() {
   );
   const engineDepth = useAtomValue(engineDepthAtom);
   const engineMultiPv = useAtomValue(engineMultiPvAtom);
-  const { setGameEval, gameFromUrl } = useGameDatabase();
+  const { setGameEval, gameFromUrl, addGame, findGameIdByMoves, isReady } =
+    useGameDatabase();
+  const router = useRouter();
   const [gameEval, setEval] = useAtom(gameEvalAtom);
   const game = useAtomValue(gameAtom);
   const setSavedEvals = useSetAtom(savedEvalsAtom);
@@ -67,6 +70,20 @@ export default function AnalyzeButton() {
 
     if (gameFromUrl) {
       setGameEval(gameFromUrl.id, newGameEval);
+    } else if (isReady) {
+      // Guarda automáticamente la partida analizada en el historial
+      try {
+        const gameId =
+          (await findGameIdByMoves(game)) ?? (await addGame(game));
+        await setGameEval(gameId, newGameEval);
+        router.replace(
+          { query: { gameId }, pathname: router.pathname },
+          undefined,
+          { shallow: true, scroll: false }
+        );
+      } catch (error) {
+        console.error("No se pudo guardar en el historial", error);
+      }
     }
 
     const gameSavedEvals: SavedEvals = params.fens.reduce((acc, fen, idx) => {
@@ -96,6 +113,10 @@ export default function AnalyzeButton() {
     setEval,
     gameFromUrl,
     setGameEval,
+    addGame,
+    findGameIdByMoves,
+    isReady,
+    router,
     setSavedEvals,
     white.rating,
     black.rating,

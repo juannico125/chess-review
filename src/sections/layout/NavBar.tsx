@@ -10,6 +10,7 @@ import { useRouter } from "next/router";
 import NavLink from "@/components/NavLink";
 import Image from "next/image";
 import { styled } from "@mui/material/styles";
+import InstallAppButton from "./InstallAppButton";
 
 interface Props {
   darkMode: boolean;
@@ -79,6 +80,8 @@ export default function NavBar({ darkMode, switchDarkMode }: Props) {
               Chesskit
             </Typography>
           </NavLink>
+
+          <InstallAppButton />
 
           <StyledIconButtonLink
             href="https://discord.gg/Yr99abAcUr"
