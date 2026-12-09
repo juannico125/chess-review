@@ -4,6 +4,7 @@ import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
 const nextConfig = (phase: string): NextConfig => ({
   output: phase === PHASE_PRODUCTION_BUILD ? "export" : undefined,
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined,
   trailingSlash: false,
   reactStrictMode: true,
   reactCompiler: true,

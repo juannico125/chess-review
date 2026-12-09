@@ -257,7 +257,7 @@ export default function Board({
             width={squareWidth}
             height={squareWidth}
             sx={{
-              backgroundImage: `url(/piece/${pieceSet}/${piece}.svg)`,
+              backgroundImage: `url(${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/piece/${pieceSet}/${piece}.svg)`,
               backgroundSize: "contain",
             }}
           />
@@ -270,7 +270,7 @@ export default function Board({
 
   const customBoardStyle = useMemo(() => {
     const commonBoardStyle = {
-      borderRadius: "5px",
+      borderRadius: "4px",
       boxShadow: "0 2px 10px rgba(0, 0, 0, 0.5)",
     };
 
@@ -341,6 +341,8 @@ export default function Board({
             promotionToSquare={moveClickTo}
             animationDuration={200}
             customPieces={customPieces}
+            customDarkSquareStyle={{ backgroundColor: "#739552" }}
+            customLightSquareStyle={{ backgroundColor: "#ebecd0" }}
           />
         </Grid>
 

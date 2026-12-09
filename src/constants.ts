@@ -1,19 +1,19 @@
 import { EngineName, MoveClassification } from "./types/enums";
 
-export const MAIN_THEME_COLOR = "#3B9AC6";
-export const LINEAR_PROGRESS_BAR_COLOR = "#3B9AC6";
+export const MAIN_THEME_COLOR = "#81b64c";
+export const LINEAR_PROGRESS_BAR_COLOR = "#81b64c";
 
 export const CLASSIFICATION_COLORS: Record<MoveClassification, string> = {
   [MoveClassification.Opening]: "#dbac86",
   [MoveClassification.Forced]: "#dbac86",
-  [MoveClassification.Splendid]: "#19d4af",
-  [MoveClassification.Perfect]: "#3894eb",
-  [MoveClassification.Best]: "#22ac38",
-  [MoveClassification.Excellent]: "#22ac38",
-  [MoveClassification.Okay]: "#74b038",
-  [MoveClassification.Inaccuracy]: "#f2be1f",
-  [MoveClassification.Mistake]: "#e69f00",
-  [MoveClassification.Blunder]: "#df5353",
+  [MoveClassification.Splendid]: "#26c2a3",
+  [MoveClassification.Perfect]: "#749bbf",
+  [MoveClassification.Best]: "#81b64c",
+  [MoveClassification.Excellent]: "#81b64c",
+  [MoveClassification.Okay]: "#95b776",
+  [MoveClassification.Inaccuracy]: "#f7c631",
+  [MoveClassification.Mistake]: "#ffa459",
+  [MoveClassification.Blunder]: "#fa412d",
 };
 
 export const DEFAULT_ENGINE: EngineName = EngineName.Stockfish18Lite;

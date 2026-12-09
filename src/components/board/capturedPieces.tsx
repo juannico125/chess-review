@@ -66,7 +66,7 @@ const getCapturedPiecesComponents = (
           width={`${2 * PIECE_SCALE}rem`}
           height={`${2 * PIECE_SCALE}rem`}
           sx={{
-            backgroundImage: `url(/piece/cardinal/${pieceSymbol}.svg)`,
+            backgroundImage: `url(${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/piece/cardinal/${pieceSymbol}.svg)`,
             backgroundRepeat: "no-repeat",
           }}
         />

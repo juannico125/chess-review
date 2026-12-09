@@ -60,7 +60,7 @@ export default function NavBar({ darkMode, switchDarkMode }: Props) {
           </IconButton>
 
           <Image
-            src="/favicon-32x32.png"
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/favicon-32x32.png`}
             alt="Chesskit logo"
             width={32}
             height={32}

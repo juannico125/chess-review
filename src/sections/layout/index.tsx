@@ -20,8 +20,32 @@ export default function Layout({ children }: PropsWithChildren) {
             main: MAIN_THEME_COLOR,
           },
           secondary: {
-            main: isDarkMode ? "#424242" : "#ffffff",
+            main: isDarkMode ? "#3c3a37" : "#ffffff",
           },
+          ...(isDarkMode
+            ? {
+                background: { default: "#302e2b", paper: "#262522" },
+                text: { primary: "#ffffff", secondary: "#bababa" },
+              }
+            : {}),
+        },
+        typography: {
+          fontFamily:
+            '"Nunito", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+          button: { fontWeight: 800, textTransform: "none" },
+        },
+        shape: { borderRadius: 8 },
+        components: {
+          MuiButton: {
+            styleOverrides: {
+              containedPrimary: {
+                color: "#ffffff",
+                boxShadow: "0 4px 0 0 #45753c",
+                "&:hover": { backgroundColor: "#a3d160" },
+              },
+            },
+          },
+          MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
         },
       }),
     [isDarkMode]

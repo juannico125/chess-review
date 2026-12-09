@@ -118,7 +118,7 @@ export function getSquareRenderer({
           {isPlayable && <div style={playableSquareStyles} />}
           {moveClassification && showPlayerMoveIcon && isToSquare && (
             <Image
-              src={`/icons/${moveClassification}.png`}
+              src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icons/${moveClassification}.png`}
               alt="move-icon"
               width={Math.min(40, boardSize * 0.06)}
               height={Math.min(40, boardSize * 0.06)}
