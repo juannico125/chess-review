@@ -59,5 +59,6 @@ export const sortedMoveClassfications = [
   MoveClassification.Opening,
   MoveClassification.Inaccuracy,
   MoveClassification.Mistake,
+  MoveClassification.Miss,
   MoveClassification.Blunder,
 ];

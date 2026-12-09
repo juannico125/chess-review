@@ -115,7 +115,56 @@ export const getMovesClassification = (
     };
   });
 
-  return positions;
+  return markMissedOpportunities(positions, positionsWinPercentage, fens);
+};
+
+/**
+ * "Oportunidad perdida" (como en Chess.com): el rival acaba de cometer un error
+ * (o había mate) y la jugada no lo aprovecha, aunque la posición no se pierde.
+ */
+const markMissedOpportunities = (
+  positions: PositionEval[],
+  winPercentages: number[],
+  fens: string[]
+): PositionEval[] => {
+  const badMoves = [
+    MoveClassification.Inaccuracy,
+    MoveClassification.Mistake,
+    MoveClassification.Blunder,
+  ];
+  return positions.map((position, index) => {
+    if (index < 2 || !position.moveClassification) return position;
+    if (!badMoves.includes(position.moveClassification)) return position;
+
+    const isWhiteMove = fens[index - 1].split(" ")[1] === "w";
+    const sign = isWhiteMove ? 1 : -1;
+    const winBefore = isWhiteMove
+      ? winPercentages[index - 1]
+      : 100 - winPercentages[index - 1];
+    const winAfter = isWhiteMove
+      ? winPercentages[index]
+      : 100 - winPercentages[index];
+    const loss = winBefore - winAfter;
+
+    const prevClassification = positions[index - 1].moveClassification;
+    const opponentErred =
+      prevClassification === MoveClassification.Mistake ||
+      prevClassification === MoveClassification.Blunder;
+
+    const prevBest = positions[index - 1].lines[0];
+    const afterBest = position.lines[0];
+    const hadMate = prevBest?.mate !== undefined && prevBest.mate * sign > 0;
+    const keptMate = afterBest?.mate !== undefined && afterBest.mate * sign > 0;
+
+    if (
+      ((opponentErred && winBefore >= 60) || (hadMate && !keptMate)) &&
+      loss >= 10 &&
+      winAfter >= 30
+    ) {
+      return { ...position, moveClassification: MoveClassification.Miss };
+    }
+    return position;
+  });
 };
 
 const getMoveBasicClassification = (

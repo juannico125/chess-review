@@ -14,6 +14,7 @@ export const CLASSIFICATION_COLORS: Record<MoveClassification, string> = {
   [MoveClassification.Inaccuracy]: "#f7c631",
   [MoveClassification.Mistake]: "#ffa459",
   [MoveClassification.Blunder]: "#fa412d",
+  [MoveClassification.Miss]: "#ff7769",
 };
 
 export const DEFAULT_ENGINE: EngineName = EngineName.Stockfish18Lite;

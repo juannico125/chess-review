@@ -69,6 +69,8 @@ export default function GraphTab(props: GridProps) {
           MoveClassification.Perfect,
           MoveClassification.Blunder,
           MoveClassification.Mistake,
+          MoveClassification.Miss,
+          MoveClassification.Inaccuracy,
         ].includes(moveClass) ||
         (moveClass === MoveClassification.Best &&
           bestDotIndices.has(payload.moveNb))

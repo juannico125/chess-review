@@ -29,6 +29,7 @@ export enum MoveClassification {
   Opening = "opening",
   Perfect = "perfect",
   Splendid = "splendid",
+  Miss = "miss",
 }
 
 export enum Color {

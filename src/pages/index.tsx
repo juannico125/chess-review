@@ -19,6 +19,13 @@ import { Icon } from "@iconify/react";
 import EngineSettingsButton from "@/sections/engineSettings/engineSettingsButton";
 import GraphTab from "@/sections/analysis/panelBody/graphTab";
 import { PageTitle } from "@/components/pageTitle";
+import { Button } from "@mui/material";
+import { useReviewSync } from "@/sections/review/useReview";
+import ReviewSummary from "@/sections/review/ReviewSummary";
+import ReviewCoach from "@/sections/review/ReviewCoach";
+import ReviewGraph from "@/sections/review/ReviewGraph";
+import { MoveStrip, ReviewActions } from "@/sections/review/ReviewBar";
+import ReviewEngine from "@/sections/review/ReviewEngine";
 
 export default function GameAnalysis() {
   const theme = useTheme();
@@ -31,10 +38,82 @@ export default function GameAnalysis() {
 
   const showMovesTab = game.history().length > 0 || board.history().length > 0;
 
+  const review = useReviewSync();
+  const reviewMode = review.state.mode;
+  const inReview = !!gameEval && reviewMode !== "off";
+
   useEffect(() => {
     if (tab === 1 && !showMovesTab) setTab(0);
     if (tab === 2 && !gameEval) setTab(0);
   }, [showMovesTab, gameEval, tab]);
+
+  if (inReview) {
+    const summaryOnly = reviewMode === "summary" && !isLgOrGreater;
+    return (
+      <Grid
+        container
+        gap={isLgOrGreater ? 4 : 1.5}
+        justifyContent="space-evenly"
+        alignItems="start"
+        sx={{ maxWidth: 1500, mx: "auto" }}
+      >
+        <PageTitle title="Revisión de partida" />
+        <ReviewEngine />
+
+        {!isLgOrGreater && reviewMode === "review" && (
+          <Box width="100%" px={0.5} pt={0.5}>
+            <ReviewCoach />
+          </Box>
+        )}
+
+        {!summaryOnly && <Board />}
+
+        <Grid
+          container
+          direction="column"
+          flexWrap="nowrap"
+          size={{ xs: 12, lg: "grow" }}
+          sx={{
+            maxWidth: { lg: 620 },
+            backgroundColor: { lg: "#262522" },
+            borderRadius: { lg: "12px" },
+            boxShadow: { lg: "0 2px 10px rgba(0,0,0,.5)" },
+            p: { xs: 0.5, lg: 2.5 },
+            height: { lg: "calc(95vh - 60px)" },
+            overflowY: { lg: "auto" },
+            gap: 2,
+          }}
+        >
+          {isLgOrGreater && (
+            <Box textAlign="center">
+              <Box component="span" sx={{ fontWeight: 900, fontSize: "1.5rem" }}>
+                {reviewMode === "summary" ? "Revisión de partida" : "Revisión"}
+              </Box>
+            </Box>
+          )}
+
+          {reviewMode === "summary" ? (
+            <ReviewSummary />
+          ) : (
+            <>
+              {isLgOrGreater && <ReviewCoach />}
+              {isLgOrGreater && (
+                <ReviewGraph
+                  positions={gameEval.positions}
+                  current={review.k}
+                  height={90}
+                  onSelect={(n) => review.actions.goTo(Math.max(1, n))}
+                />
+              )}
+              <Box flex={{ lg: 1 }} />
+              <MoveStrip />
+              <ReviewActions />
+            </>
+          )}
+        </Grid>
+      </Grid>
+    );
+  }
 
   return (
     <Grid container gap={4} justifyContent="space-evenly" alignItems="start">
@@ -69,6 +148,17 @@ export default function GameAnalysis() {
           lg: "grow",
         }}
       >
+        {gameEval && (
+          <Button
+            variant="contained"
+            onClick={() => review.actions.toSummary()}
+            sx={{ alignSelf: "center", fontWeight: 900, fontSize: "1.05rem", px: 3 }}
+            startIcon={<Icon icon="mdi:star-circle" />}
+          >
+            Revisión de partida
+          </Button>
+        )}
+
         {isLgOrGreater ? (
           <Box width="100%">
             <PanelHeader key="analysis-panel-header" />

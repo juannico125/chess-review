@@ -122,4 +122,5 @@ const moveClassificationLabels: Record<MoveClassification, string> = {
   [MoveClassification.Inaccuracy]: "an inaccuracy",
   [MoveClassification.Mistake]: "a mistake",
   [MoveClassification.Blunder]: "a blunder",
+  [MoveClassification.Miss]: "a miss",
 };
