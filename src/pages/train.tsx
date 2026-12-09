@@ -7,6 +7,7 @@ import { Chess, Square } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import { Arrow, CustomPieces } from "react-chessboard/dist/chessboard/types";
 import { PageTitle } from "@/components/pageTitle";
+import SyncBanner from "@/sections/cloud/SyncBanner";
 import { useGameDatabase } from "@/hooks/useGameDatabase";
 import { getStoredChessComUser } from "@/lib/cloudGames";
 import { analyzeHistory, MistakeExample } from "@/lib/stats/analyzeHistory";
@@ -245,6 +246,9 @@ export default function TrainPage() {
         </Typography>
       </Stack>
 
+      <Box mb={1.5}>
+        <SyncBanner />
+      </Box>
       {!username || puzzles.length === 0 ? (
         <Paper sx={{ p: 3, borderRadius: "12px", backgroundColor: "#262522" }}>
           <Typography fontWeight={800}>

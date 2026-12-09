@@ -18,6 +18,13 @@ interface GameDatabaseSchema extends DBSchema {
 const gamesAtom = atom<Game[]>([]);
 // Las importaciones se hacen de una en una para no duplicar partidas
 let importLock: Promise<unknown> = Promise.resolve();
+const withLock = <T,>(fn: () => Promise<T>): Promise<T> => {
+  const run = importLock.then(fn);
+  importLock = run.catch(() => undefined);
+  return run;
+};
+/** Progreso de la sincronización con las partidas analizadas en GitHub. */
+export const cloudSyncAtom = atom<{ done: number; total: number } | null>(null);
 const fetchGamesAtom = atom<boolean>(false);
 
 export const useGameDatabase = (shouldFetchGames?: boolean) => {
@@ -107,11 +114,8 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
 
   /** Guarda en el historial una partida pre-analizada (sin duplicar). */
   const importCloudGame = useCallback(
-    (cloud: CloudGame, endTime?: number): Promise<number | undefined> => {
-      const run = importLock.then(() => importCloudGameNow(cloud, endTime));
-      importLock = run.catch(() => undefined);
-      return run;
-    },
+    (cloud: CloudGame, endTime?: number): Promise<number | undefined> =>
+      withLock(() => importCloudGameNow(cloud, endTime)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [db]
   );
@@ -147,6 +151,70 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
       return db.add("games", toAdd as Game);
     },
     [db]
+  );
+
+  /**
+   * Sincroniza muchas partidas de una vez: lee el historial por partida (sin
+   * volver a interpretar todos los PGN) y refresca la lista cada 10 partidas.
+   */
+  const syncCloudGames = useCallback(
+    async (
+      metas: { id: string; endTime: number }[],
+      fetchGame: (id: string) => Promise<CloudGame | null>,
+      onProgress: (done: number) => void
+    ) => {
+      if (!db) return 0;
+      let moveKeys: Map<string, Game> | null = null;
+      let added = 0;
+      let done = 0;
+      for (const meta of metas) {
+        done++;
+        const existsNow = await db.getAll("games").then((all) => all.some((g) => g.cloudId === meta.id));
+        if (existsNow) {
+          onProgress(done);
+          continue;
+        }
+        const cloud = await fetchGame(meta.id);
+        if (!cloud) {
+          onProgress(done);
+          continue;
+        }
+        await withLock(async () => {
+          const all = await db.getAll("games");
+          if (all.some((g) => g.cloudId === meta.id)) return;
+          if (!moveKeys) {
+            moveKeys = new Map();
+            for (const g of all) {
+              if (g.cloudId) continue;
+              try {
+                moveKeys.set(getGameFromPgn(g.pgn).history().join(" "), g);
+              } catch {
+                /* PGN inválido */
+              }
+            }
+          }
+          const chess = getGameFromPgn(cloud.pgn);
+          const existing = moveKeys.get(chess.history().join(" "));
+          if (existing) {
+            await db.put("games", { ...existing, cloudId: cloud.id, eval: existing.eval ?? cloud.eval });
+            moveKeys.delete(chess.history().join(" "));
+          } else {
+            await db.add("games", {
+              ...formatGameToDatabase(chess),
+              eval: cloud.eval,
+              cloudId: cloud.id,
+              savedAt: meta.endTime * 1000,
+            } as Game);
+          }
+          added++;
+        });
+        onProgress(done);
+        if (added && added % 10 === 0) await loadGames();
+      }
+      await loadGames();
+      return added;
+    },
+    [db, loadGames]
   );
 
   const hasCloudGame = useCallback(
@@ -200,6 +268,7 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
     setGameEval,
     findGameIdByMoves,
     importCloudGame,
+    syncCloudGames,
     hasCloudGame,
     reloadGames: loadGames,
     getGame,

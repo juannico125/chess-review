@@ -284,6 +284,13 @@ export function analyzeHistory(all: Game[], username: string): HistoryStats {
 
   games.sort((a, b) => a.date - b.date);
   const avg = (arr: number[]) => (arr.length ? arr.reduce((x, y) => x + y, 0) / arr.length : undefined);
+  // Misma escala que la precisión de partida: media entre la aritmética y la armónica
+  const accBlend = (arr: number[]) => {
+    if (!arr.length) return undefined;
+    const mean = arr.reduce((x, y) => x + y, 0) / arr.length;
+    const harm = arr.length / arr.reduce((x, y) => x + 1 / Math.max(y, 5), 0);
+    return (mean + harm) / 2;
+  };
 
   return {
     username,
@@ -293,9 +300,9 @@ export function analyzeHistory(all: Game[], username: string): HistoryStats {
     categoryGames,
     classCounts,
     phaseAccuracy: {
-      opening: avg(phaseAcc.opening),
-      middlegame: avg(phaseAcc.middlegame),
-      endgame: avg(phaseAcc.endgame),
+      opening: accBlend(phaseAcc.opening),
+      middlegame: accBlend(phaseAcc.middlegame),
+      endgame: accBlend(phaseAcc.endgame),
     },
     phaseBlunders,
     avgFirstBlunder: avg(firstBlunders),
@@ -305,8 +312,9 @@ export function analyzeHistory(all: Game[], username: string): HistoryStats {
       lowTimeMoveShare: clockMoves ? (lowMoves / clockMoves) * 100 : undefined,
       avgSecondsPerMove: spentCount ? spentTotal / spentCount : undefined,
     },
-    wasted: games.filter((g) => g.maxWin >= 80 && g.result !== "win"),
-    comebacks: games.filter((g) => g.minWin <= 20 && (g.result === "win" || g.result === "draw")),
+    // Solo ventajas decisivas (≈ +5 o más) para que la lista sea útil
+    wasted: games.filter((g) => g.maxWin >= 90 && g.result !== "win"),
+    comebacks: games.filter((g) => g.minWin <= 10 && (g.result === "win" || g.result === "draw")),
   };
 }
 

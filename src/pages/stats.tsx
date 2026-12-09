@@ -21,6 +21,7 @@ import {
   YAxis,
 } from "recharts";
 import { PageTitle } from "@/components/pageTitle";
+import SyncBanner from "@/sections/cloud/SyncBanner";
 import { useGameDatabase } from "@/hooks/useGameDatabase";
 import { getStoredChessComUser } from "@/lib/cloudGames";
 import {
@@ -169,6 +170,12 @@ export default function StatsPage() {
     [stats]
   );
   const maxCat = cats.length ? stats!.categoryCounts[cats[0]] : 1;
+  // Para el titular: el error concreto más frecuente (no el genérico de "plan")
+  const headline = useMemo(() => {
+    if (!stats) return undefined;
+    const concrete = cats.filter((c) => c !== "positional");
+    return concrete.sort((a, b) => stats.categoryGames[b] - stats.categoryGames[a])[0] ?? cats[0];
+  }, [cats, stats]);
 
   const byColor = (side: "w" | "b") => {
     const gs = stats?.games.filter((g) => g.side === side) ?? [];
@@ -235,6 +242,7 @@ export default function StatsPage() {
           </Typography>
         </Box>
 
+        <SyncBanner />
         {n === 0 ? (
           <Paper sx={card}>
             <Typography fontWeight={700}>
@@ -275,11 +283,11 @@ export default function StatsPage() {
               ) : (
                 <>
                   <Typography mb={1.5}>
-                    Tu error más común es <b>{MISTAKE_LABELS[cats[0]].title.toLowerCase()}</b>: aparece en{" "}
+                    Tu error concreto más común es <b>{MISTAKE_LABELS[headline!].title.toLowerCase()}</b>: aparece en{" "}
                     <b>
-                      {stats!.categoryGames[cats[0]]} de {n}
+                      {stats!.categoryGames[headline!]} de {n}
                     </b>{" "}
-                    partidas. {MISTAKE_LABELS[cats[0]].tip}
+                    partidas. {MISTAKE_LABELS[headline!].tip}
                   </Typography>
                   <Stack spacing={1.2}>
                     {cats.map((c) => {
@@ -356,7 +364,7 @@ export default function StatsPage() {
               <Box height={190}>
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={trend} margin={{ top: 5, right: 8, left: -22, bottom: 0 }}>
-                    <XAxis dataKey="i" tick={{ fill: "#9e9c99", fontSize: 11 }} />
+                    <XAxis dataKey="i" tick={{ fill: "#9e9c99", fontSize: 11 }} minTickGap={24} />
                     <YAxis domain={[0, 100]} tick={{ fill: "#9e9c99", fontSize: 11 }} />
                     <Tooltip
                       contentStyle={{ backgroundColor: "#262522", border: "1px solid #3c3a37" }}
@@ -507,7 +515,10 @@ export default function StatsPage() {
                       <Stack direction="row" alignItems="center" spacing={1}>
                         <Box sx={{ width: 10, height: 10, borderRadius: "2px", backgroundColor: o.side === "w" ? "#fff" : "#1f1e1c", border: "1px solid #6b6966" }} />
                         <Typography fontWeight={800} flex={1} noWrap>
-                          {o.name}
+                          {o.name}{" "}
+                          <Typography component="span" color="text.secondary" fontSize="0.85rem">
+                            ({o.side === "w" ? "blancas" : "negras"})
+                          </Typography>
                         </Typography>
                         <Typography color="text.secondary" fontSize="0.85rem" noWrap>
                           {o.games} · {pct(o.wins, o.games)}% · {o.accuracy.toFixed(0)}
@@ -530,7 +541,7 @@ export default function StatsPage() {
               ) : (
                 <>
                   <Typography mb={1}>
-                    Tuviste la partida ganada y no ganaste en <b>{stats!.wasted.length}</b> de {n} partidas.
+                    Tuviste una ventaja decisiva y no ganaste en <b>{stats!.wasted.length}</b> de {n} partidas.
                   </Typography>
                   {stats!.wasted.slice(-6).reverse().map((g) => (
                     <GameLink key={g.gameId} g={g} />
@@ -545,7 +556,7 @@ export default function StatsPage() {
               ) : (
                 <>
                   <Typography mb={1}>
-                    Estabas perdido y salvaste la partida en <b>{stats!.comebacks.length}</b>{" "}
+                    Estabas claramente perdido y salvaste la partida en <b>{stats!.comebacks.length}</b>{" "}
                     {stats!.comebacks.length === 1 ? "ocasión" : "ocasiones"}.
                   </Typography>
                   {stats!.comebacks.slice(-6).reverse().map((g) => (

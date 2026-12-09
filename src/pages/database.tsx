@@ -17,6 +17,7 @@ import LoadGameButton from "@/sections/loadGame/loadGameButton";
 import { useGameDatabase } from "@/hooks/useGameDatabase";
 import { useRouter } from "next/router";
 import { PageTitle } from "@/components/pageTitle";
+import SyncBanner from "@/sections/cloud/SyncBanner";
 import { Game } from "@/types/game";
 
 const ACCURACY_COLOR = (acc: number) =>
@@ -185,6 +186,9 @@ export default function GameHistory() {
           <LoadGameButton />
         </Stack>
 
+        <Box mb={2}>
+          <SyncBanner />
+        </Box>
         {games.length > 3 && (
           <TextField
             fullWidth

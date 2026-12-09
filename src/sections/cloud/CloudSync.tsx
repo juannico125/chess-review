@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { useGameDatabase } from "@/hooks/useGameDatabase";
+import { useSetAtom } from "jotai";
+import { cloudSyncAtom, useGameDatabase } from "@/hooks/useGameDatabase";
 import { fetchCloudGame, fetchCloudIndex, setStoredChessComUser } from "@/lib/cloudGames";
 
 /**
@@ -7,7 +8,8 @@ import { fetchCloudGame, fetchCloudIndex, setStoredChessComUser } from "@/lib/cl
  * para verlas también en el celular sin volver a analizarlas.
  */
 export default function CloudSync() {
-  const { isReady, importCloudGame, hasCloudGame, reloadGames } = useGameDatabase();
+  const { isReady, syncCloudGames } = useGameDatabase();
+  const setProgress = useSetAtom(cloudSyncAtom);
   const started = useRef(false);
 
   useEffect(() => {
@@ -17,17 +19,12 @@ export default function CloudSync() {
       const index = await fetchCloudIndex();
       if (!index) return;
       setStoredChessComUser(index.username);
-      let added = 0;
-      for (const meta of index.games) {
-        if (await hasCloudGame(meta.id)) continue;
-        const game = await fetchCloudGame(meta.id);
-        if (!game) continue;
-        await importCloudGame(game, meta.endTime);
-        added++;
-      }
-      if (added) reloadGames();
+      const total = index.games.length;
+      setProgress({ done: 0, total });
+      await syncCloudGames(index.games, fetchCloudGame, (done) => setProgress({ done, total }));
+      setProgress(null);
     })();
-  }, [isReady, importCloudGame, hasCloudGame, reloadGames]);
+  }, [isReady, syncCloudGames, setProgress]);
 
   return null;
 }
