@@ -25,6 +25,25 @@ const withLock = <T,>(fn: () => Promise<T>): Promise<T> => {
 };
 /** Progreso de la sincronización con las partidas analizadas en GitHub. */
 export const cloudSyncAtom = atom<{ done: number; total: number } | null>(null);
+
+// Partidas de Chess.com que borraste: la sincronización no las vuelve a traer
+const DELETED_KEY = "deleted-cloud-ids";
+const getDeletedCloudIds = (): Set<string> => {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(DELETED_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+};
+const rememberDeletedCloudId = (id: string) => {
+  try {
+    const ids = getDeletedCloudIds();
+    ids.add(id);
+    localStorage.setItem(DELETED_KEY, JSON.stringify([...ids]));
+  } catch {
+    /* sin almacenamiento */
+  }
+};
 const fetchGamesAtom = atom<boolean>(false);
 
 export const useGameDatabase = (shouldFetchGames?: boolean) => {
@@ -167,13 +186,19 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
       let moveKeys: Map<string, Game> | null = null;
       let added = 0;
       let done = 0;
-      for (const meta of metas) {
+      // Lee el historial UNA vez (antes se leía entero por cada partida)
+      const known = new Set<string>();
+      for (const g of await db.getAll("games")) if (g.cloudId) known.add(g.cloudId);
+      const deleted = getDeletedCloudIds();
+      const pending = metas.filter((m) => !known.has(m.id) && !deleted.has(m.id));
+      if (!pending.length) {
+        onProgress(metas.length);
+        return 0;
+      }
+      done = metas.length - pending.length;
+      onProgress(done);
+      for (const meta of pending) {
         done++;
-        const existsNow = await db.getAll("games").then((all) => all.some((g) => g.cloudId === meta.id));
-        if (existsNow) {
-          onProgress(done);
-          continue;
-        }
         const cloud = await fetchGame(meta.id);
         if (!cloud) {
           onProgress(done);
@@ -239,6 +264,8 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
     async (gameId: number) => {
       if (!db) throw new Error("Database not initialized");
 
+      const game = await db.get("games", gameId);
+      if (game?.cloudId) rememberDeletedCloudId(game.cloudId);
       await db.delete("games", gameId);
 
       loadGames();

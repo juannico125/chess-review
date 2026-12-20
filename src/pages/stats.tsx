@@ -145,7 +145,8 @@ export default function StatsPage() {
   const avg = (arr: number[]) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : undefined);
   const avgAcc = avg(stats?.games.map((g) => g.accuracy) ?? []);
   const avgPerf = avg(stats?.games.filter((g) => g.performance).map((g) => g.performance!) ?? []);
-  const avgRating = avg(stats?.games.filter((g) => g.myRating).map((g) => g.myRating!) ?? []);
+  // Rating de la partida más reciente (las partidas vienen ordenadas por fecha)
+  const currentRating = stats?.games.filter((g) => g.myRating).at(-1)?.myRating;
 
   const trend = useMemo(() => {
     const gs = stats?.games ?? [];
@@ -256,7 +257,7 @@ export default function StatsPage() {
               <Metric
                 label="Rendimiento"
                 value={avgPerf ? String(Math.round(avgPerf)) : "—"}
-                sub={avgRating ? `tu rating: ${Math.round(avgRating)}` : undefined}
+                sub={currentRating ? `tu rating actual: ${currentRating}` : undefined}
               />
               <Metric
                 label="Resultados"

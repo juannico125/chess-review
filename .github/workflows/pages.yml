@@ -4,12 +4,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Revisa cada 10 minutos si jugaste partidas nuevas en Chess.com
+  # Pide revisar cada 10 minutos si jugaste partidas nuevas en Chess.com.
+  # GitHub no lo garantiza: en la práctica corre cada pocas horas.
   schedule:
     - cron: "*/10 * * * *"
 
 permissions:
   contents: read
+  actions: write
   pages: write
   id-token: write
 
@@ -33,6 +35,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+
+      # GitHub apaga los workflows programados de repos públicos tras 60 días
+      # sin commits. Volver a activarlo en cada corrida reinicia ese plazo.
+      - name: Mantener activa la revisión automática
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/pages.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Instalar Stockfish
         run: sudo apt-get update -qq && sudo apt-get install -y -qq stockfish
