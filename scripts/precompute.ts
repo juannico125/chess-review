@@ -40,6 +40,7 @@ interface ChessComGame {
   time_control?: string;
   white: { username: string; rating?: number; result?: string };
   black: { username: string; rating?: number; result?: string };
+  accuracies?: { white: number; black: number };
 }
 
 export interface CloudGameMeta {
@@ -52,6 +53,7 @@ export interface CloudGameMeta {
   timeClass?: string;
   timeControl?: string;
   accuracy?: { white: number; black: number };
+  chesscomAccuracy?: { white: number; black: number };
 }
 
 // ---------------- Stockfish ----------------
@@ -192,6 +194,8 @@ async function main() {
     ? await getJson<{ games: CloudGameMeta[] }>(`${SITE_URL}/analyses/index.json`)
     : null;
   const prevIds = new Set((previous?.games ?? []).map((g) => g.id));
+  const prevChesscom = new Map((previous?.games ?? []).map((g) => [g.id, g.chesscomAccuracy]));
+  let chesscomChanged = false;
 
   const index: CloudGameMeta[] = [];
   let analyzed = 0;
@@ -218,6 +222,11 @@ async function main() {
         continue;
       }
     }
+    // Precisión de Chess.com: aparece cuando revisas la partida allí
+    if (g.accuracies) {
+      data.eval.chesscomAccuracy = { white: g.accuracies.white, black: g.accuracies.black };
+      if (!prevChesscom.get(id)) chesscomChanged = true;
+    }
     writeFileSync(file, JSON.stringify(data));
     index.push({
       id,
@@ -229,6 +238,7 @@ async function main() {
       timeClass: g.time_class,
       timeControl: g.time_control,
       accuracy: data.eval.accuracy,
+      chesscomAccuracy: data.eval.chesscomAccuracy,
     });
   }
   engine.quit();
@@ -240,6 +250,7 @@ async function main() {
 
   const changed =
     analyzed > 0 ||
+    chesscomChanged ||
     index.length !== prevIds.size ||
     index.some((g) => !prevIds.has(g.id));
   console.log(`Nuevas analizadas: ${analyzed}. ¿Cambios?: ${changed}`);

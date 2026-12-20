@@ -13,6 +13,7 @@ export interface CloudGameMeta {
   timeClass?: string;
   timeControl?: string;
   accuracy?: { white: number; black: number };
+  chesscomAccuracy?: { white: number; black: number };
 }
 
 export interface CloudIndex {

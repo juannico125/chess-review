@@ -178,7 +178,7 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
    */
   const syncCloudGames = useCallback(
     async (
-      metas: { id: string; endTime: number }[],
+      metas: { id: string; endTime: number; chesscomAccuracy?: GameEval["chesscomAccuracy"] }[],
       fetchGame: (id: string) => Promise<CloudGame | null>,
       onProgress: (done: number) => void
     ) => {
@@ -188,11 +188,23 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
       let done = 0;
       // Lee el historial UNA vez (antes se leía entero por cada partida)
       const known = new Set<string>();
-      for (const g of await db.getAll("games")) if (g.cloudId) known.add(g.cloudId);
+      const metaById = new Map(metas.map((m) => [m.id, m]));
+      let patched = 0;
+      for (const g of await db.getAll("games")) {
+        if (!g.cloudId) continue;
+        known.add(g.cloudId);
+        // Añade la precisión de Chess.com a partidas que ya estaban guardadas
+        const cc = metaById.get(g.cloudId)?.chesscomAccuracy;
+        if (cc && g.eval && !g.eval.chesscomAccuracy) {
+          await db.put("games", { ...g, eval: { ...g.eval, chesscomAccuracy: cc } });
+          patched++;
+        }
+      }
       const deleted = getDeletedCloudIds();
       const pending = metas.filter((m) => !known.has(m.id) && !deleted.has(m.id));
       if (!pending.length) {
         onProgress(metas.length);
+        if (patched) await loadGames();
         return 0;
       }
       done = metas.length - pending.length;

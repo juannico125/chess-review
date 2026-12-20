@@ -212,6 +212,21 @@ export default function ReviewSummary() {
           white={<ScoreBox value={gameEval.accuracy.white.toFixed(1)} light />}
           black={<ScoreBox value={gameEval.accuracy.black.toFixed(1)} light={false} />}
         />
+        {gameEval.chesscomAccuracy && (
+          <Row
+            label="En Chess.com"
+            white={
+              <Typography fontWeight={800} color="text.secondary">
+                {gameEval.chesscomAccuracy.white.toFixed(1)}
+              </Typography>
+            }
+            black={
+              <Typography fontWeight={800} color="text.secondary">
+                {gameEval.chesscomAccuracy.black.toFixed(1)}
+              </Typography>
+            }
+          />
+        )}
         <Divider sx={{ my: 1.2, borderColor: "#3c3a37" }} />
 
         {rows.map((c) => (

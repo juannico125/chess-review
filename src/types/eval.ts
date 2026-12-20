@@ -36,6 +36,8 @@ export interface EngineSettings {
 export interface GameEval {
   positions: PositionEval[];
   accuracy: Accuracy;
+  /** Precisión que dio Chess.com (solo si revisaste la partida allí). */
+  chesscomAccuracy?: Accuracy;
   estimatedElo?: EstimatedElo;
   settings: EngineSettings;
 }
