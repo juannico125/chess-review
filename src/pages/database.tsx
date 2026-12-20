@@ -1,14 +1,14 @@
 import {
-  Avatar,
   Box,
   Button,
   Chip,
   Grid2 as Grid,
   IconButton,
+  Menu,
+  MenuItem,
   Paper,
   Stack,
   TextField,
-  Tooltip,
   Typography,
 } from "@mui/material";
 import { Icon } from "@iconify/react";
@@ -19,21 +19,65 @@ import { useRouter } from "next/router";
 import { PageTitle } from "@/components/pageTitle";
 import SyncBanner from "@/sections/cloud/SyncBanner";
 import { Game } from "@/types/game";
+import { getStoredChessComUser } from "@/lib/cloudGames";
 
 const ACCURACY_COLOR = (acc: number) =>
   acc >= 85 ? "#81b64c" : acc >= 70 ? "#95b776" : acc >= 55 ? "#f7c631" : "#fa412d";
 
-const resultLabel = (result?: string) => {
-  switch (result) {
-    case "1-0":
-      return { text: "1-0", color: "#ffffff", bg: "#5d5b57" };
-    case "0-1":
-      return { text: "0-1", color: "#ffffff", bg: "#1f1e1c" };
-    case "1/2-1/2":
-      return { text: "½-½", color: "#ffffff", bg: "#7a7875" };
-    default:
-      return { text: "*", color: "#bababa", bg: "#3c3a37" };
-  }
+type Outcome = "win" | "loss" | "draw" | "unknown";
+
+const OUTCOME_STYLE: Record<Outcome, { color: string; icon: string }> = {
+  win: { color: "#81b64c", icon: "mdi:plus" },
+  loss: { color: "#e02828", icon: "mdi:minus" },
+  draw: { color: "#8b8987", icon: "mdi:equal" },
+  unknown: { color: "#5d5b57", icon: "mdi:help" },
+};
+
+/** Ganador de la partida: "w", "b", "draw" o undefined si no terminó. */
+const winnerOf = (result?: string): "w" | "b" | "draw" | undefined =>
+  result === "1-0" ? "w" : result === "0-1" ? "b" : result === "1/2-1/2" ? "draw" : undefined;
+
+const TERMINATIONS: [RegExp, string][] = [
+  [/checkmate/i, "por jaque mate"],
+  [/resignation/i, "por abandono"],
+  [/insufficient material/i, "por material insuficiente"],
+  [/time/i, "por tiempo"],
+  [/abandon/i, "por abandono"],
+  [/repetition/i, "por repetición"],
+  [/agreement/i, "por acuerdo"],
+  [/stalemate/i, "por ahogado"],
+  [/50/i, "por la regla de 50 jugadas"],
+];
+const terminationText = (termination?: string) =>
+  TERMINATIONS.find(([re]) => termination && re.test(termination))?.[1] ?? "";
+
+/** Resultado contado desde tu lado (si eres uno de los jugadores). */
+const describeResult = (game: Game, me: string) => {
+  const winner = winnerOf(game.result);
+  const myColor =
+    me && game.white.name?.toLowerCase() === me
+      ? "w"
+      : me && game.black.name?.toLowerCase() === me
+        ? "b"
+        : undefined;
+  const how = terminationText(game.termination);
+  if (!winner) return { outcome: "unknown" as Outcome, title: "Sin terminar", myColor, winner };
+  if (winner === "draw")
+    return { outcome: "draw" as Outcome, title: `Tablas ${how}`.trim(), myColor, winner };
+  if (!myColor)
+    return {
+      outcome: "unknown" as Outcome,
+      title: `Ganan ${winner === "w" ? "blancas" : "negras"} ${how}`.trim(),
+      myColor,
+      winner,
+    };
+  const won = winner === myColor;
+  return {
+    outcome: (won ? "win" : "loss") as Outcome,
+    title: `${won ? "Ganaste" : "Perdiste"} ${how}`.trim(),
+    myColor,
+    winner,
+  };
 };
 
 const formatDate = (game: Game) => {
@@ -62,11 +106,15 @@ function PlayerLine({
   rating,
   color,
   accuracy,
+  isWinner,
+  isMe,
 }: {
   name: string;
   rating?: number;
   color: "white" | "black";
   accuracy?: number;
+  isWinner?: boolean;
+  isMe?: boolean;
 }) {
   return (
     <Stack direction="row" alignItems="center" spacing={1} minWidth={0}>
@@ -82,16 +130,27 @@ function PlayerLine({
       />
       <Typography
         noWrap
-        fontWeight={700}
+        fontWeight={isWinner ? 800 : 600}
+        color={isWinner ? "text.primary" : "#a3a19e"}
         sx={{ minWidth: 0, flex: 1 }}
         title={name}
       >
         {name}
+        {isMe && (
+          <Typography component="span" color="text.secondary" ml={0.5} fontSize="0.8em">
+            (tú)
+          </Typography>
+        )}
         {rating ? (
-          <Typography component="span" color="text.secondary" ml={0.5}>
-            ({rating})
+          <Typography component="span" color="text.secondary" ml={0.5} fontSize="0.85em">
+            {rating}
           </Typography>
         ) : null}
+        {isWinner && (
+          <Box component="span" ml={0.6} sx={{ verticalAlign: "-2px" }}>
+            <Icon icon="mdi:trophy" width="15px" color="#f7c631" />
+          </Box>
+        )}
       </Typography>
       {accuracy !== undefined && (
         <Box
@@ -118,6 +177,8 @@ export default function GameHistory() {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; game: Game } | null>(null);
+  const me = useMemo(() => (games.length ? getStoredChessComUser().toLowerCase() : ""), [games.length]);
 
   const sortedGames = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -183,7 +244,7 @@ export default function GameHistory() {
               {games.length !== 1 && "s"} en este dispositivo
             </Typography>
           </Box>
-          <LoadGameButton />
+          <LoadGameButton label="Agregar partida" />
         </Stack>
 
         <Box mb={2}>
@@ -229,116 +290,132 @@ export default function GameHistory() {
         ) : (
           <Stack spacing={1.2}>
             {sortedGames.map((game) => {
-              const res = resultLabel(game.result);
+              const r = describeResult(game, me);
+              const style = OUTCOME_STYLE[r.outcome];
               const acc = game.eval?.accuracy;
               const elo = game.eval?.estimatedElo;
+              const moves = movesCount(game.pgn);
+              const myElo = r.myColor && elo ? Math.round(r.myColor === "w" ? elo.white : elo.black) : undefined;
               return (
                 <Paper
                   key={game.id}
                   onClick={() => handleOpen(game.id)}
                   sx={{
                     p: 1.5,
+                    pl: 2,
                     borderRadius: 2,
                     cursor: "pointer",
+                    position: "relative",
+                    overflow: "hidden",
                     backgroundColor: "#262522",
                     border: "1px solid #3c3a37",
                     transition: "background-color .15s",
                     "&:hover": { backgroundColor: "#2f2d2a" },
+                    "&::before": {
+                      content: '""',
+                      position: "absolute",
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: 5,
+                      backgroundColor: style.color,
+                    },
                   }}
                 >
-                  <Stack direction="row" spacing={1.5} alignItems="center">
-                    <Avatar
-                      variant="rounded"
+                  <Stack direction="row" alignItems="center" spacing={1} mb={1}>
+                    <Box
                       sx={{
-                        width: 44,
-                        height: 44,
-                        backgroundColor: res.bg,
-                        color: res.color,
-                        fontWeight: 900,
-                        fontSize: "0.95rem",
+                        width: 26,
+                        height: 26,
+                        borderRadius: "6px",
+                        flexShrink: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: style.color,
+                        color: "#fff",
                       }}
                     >
-                      {res.text}
-                    </Avatar>
-
-                    <Stack flex={1} minWidth={0} spacing={0.4}>
-                      <PlayerLine
-                        name={game.white.name}
-                        rating={game.white.rating}
-                        color="white"
-                        accuracy={acc?.white}
-                      />
-                      <PlayerLine
-                        name={game.black.name}
-                        rating={game.black.rating}
-                        color="black"
-                        accuracy={acc?.black}
-                      />
-                      <Stack
-                        direction="row"
-                        spacing={1}
-                        alignItems="center"
-                        flexWrap="wrap"
-                        useFlexGap
-                      >
-                        <Typography variant="caption" color="text.secondary">
-                          {formatDate(game)}
-                          {movesCount(game.pgn)
-                            ? ` · ${movesCount(game.pgn)} jugadas`
-                            : ""}
-                          {game.site ? ` · ${game.site}` : ""}
-                          {elo
-                            ? ` · Rendimiento ${Math.round(elo.white)} / ${Math.round(elo.black)}`
-                            : ""}
-                        </Typography>
-                        {!game.eval && (
-                          <Chip
-                            label="Sin analizar"
-                            size="small"
-                            sx={{ height: 18, fontSize: "0.7rem" }}
-                          />
-                        )}
-                      </Stack>
-                    </Stack>
-
-                    <Stack
-                      direction={{ xs: "column", sm: "row" }}
-                      onClick={(e) => e.stopPropagation()}
+                      <Icon icon={style.icon} width="20px" />
+                    </Box>
+                    <Typography fontWeight={900} color={style.color} noWrap sx={{ flex: 1, minWidth: 0 }}>
+                      {r.title}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" fontWeight={700} flexShrink={0}>
+                      {game.result === "1/2-1/2" ? "½-½" : (game.result ?? "")}
+                    </Typography>
+                    <IconButton
+                      size="small"
+                      aria-label="Más opciones"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMenu({ anchor: e.currentTarget, game });
+                      }}
+                      sx={{ mr: -0.5 }}
                     >
-                      <Tooltip title={copiedId === game.id ? "¡Copiado!" : "Copiar PGN"}>
-                        <IconButton
-                          size="small"
-                          aria-label="Copiar PGN"
-                          onClick={() => handleCopy(game)}
-                        >
-                          <Icon
-                            icon={
-                              copiedId === game.id
-                                ? "ri:check-line"
-                                : "ri:clipboard-line"
-                            }
-                            width="20px"
-                          />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Borrar">
-                        <IconButton
-                          size="small"
-                          aria-label="Borrar"
-                          onClick={() => handleDelete(game)}
-                        >
-                          <Icon
-                            icon="mdi:delete-outline"
-                            color="#fa412d"
-                            width="20px"
-                          />
-                        </IconButton>
-                      </Tooltip>
-                    </Stack>
+                      <Icon icon={copiedId === game.id ? "ri:check-line" : "mdi:dots-vertical"} width="20px" />
+                    </IconButton>
+                  </Stack>
+
+                  <Stack spacing={0.6}>
+                    <PlayerLine
+                      name={game.white.name}
+                      rating={game.white.rating}
+                      color="white"
+                      accuracy={acc?.white}
+                      isWinner={r.winner === "w"}
+                      isMe={r.myColor === "w"}
+                    />
+                    <PlayerLine
+                      name={game.black.name}
+                      rating={game.black.rating}
+                      color="black"
+                      accuracy={acc?.black}
+                      isWinner={r.winner === "b"}
+                      isMe={r.myColor === "b"}
+                    />
+                  </Stack>
+
+                  <Stack direction="row" spacing={1} alignItems="center" mt={1} flexWrap="wrap" useFlexGap>
+                    <Typography variant="caption" color="text.secondary">
+                      {formatDate(game)}
+                      {moves ? ` · ${moves} jugadas` : ""}
+                      {myElo ? ` · tu rendimiento ${myElo}` : ""}
+                    </Typography>
+                    {!game.eval && (
+                      <Chip label="Sin analizar" size="small" sx={{ height: 18, fontSize: "0.7rem" }} />
+                    )}
                   </Stack>
                 </Paper>
               );
             })}
+            <Menu
+              anchorEl={menu?.anchor}
+              open={!!menu}
+              onClose={() => setMenu(null)}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <MenuItem
+                onClick={() => {
+                  if (menu) handleCopy(menu.game);
+                  setMenu(null);
+                }}
+              >
+                <Icon icon="ri:clipboard-line" width="18px" style={{ marginRight: 10 }} />
+                Copiar PGN
+              </MenuItem>
+              <MenuItem
+                sx={{ color: "#fa412d" }}
+                onClick={() => {
+                  const g = menu?.game;
+                  setMenu(null);
+                  if (g) handleDelete(g);
+                }}
+              >
+                <Icon icon="mdi:delete-outline" width="18px" style={{ marginRight: 10 }} />
+                Borrar
+              </MenuItem>
+            </Menu>
           </Stack>
         )}
       </Box>

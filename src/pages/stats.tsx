@@ -62,10 +62,10 @@ function Section({ title, icon, children }: { title: string; icon: string; child
 function Metric({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <Paper sx={{ ...card, flex: 1, minWidth: 0, textAlign: "center", p: 1.6 }}>
-      <Typography color="text.secondary" fontWeight={700} fontSize="0.85rem">
+      <Typography color="text.secondary" fontWeight={700} fontSize="0.85rem" noWrap>
         {label}
       </Typography>
-      <Typography fontWeight={900} fontSize={{ xs: "1.7rem", sm: "2rem" }} lineHeight={1.2}>
+      <Typography fontWeight={900} fontSize={{ xs: "2rem", sm: "2.2rem" }} lineHeight={1.2}>
         {value}
       </Typography>
       {sub && (
@@ -85,6 +85,38 @@ function ResultBar({ w, d, l }: { w: number; d: number; l: number }) {
       <Box sx={{ width: `${(d / t) * 100}%`, backgroundColor: "#9e9c99" }} />
       <Box sx={{ width: `${(l / t) * 100}%`, backgroundColor: "#fa412d" }} />
     </Box>
+  );
+}
+
+function ResultsCard({ w, d, l }: { w: number; d: number; l: number }) {
+  const t = w + d + l;
+  const items = [
+    { label: "Victorias", value: w, color: "#81b64c" },
+    { label: "Tablas", value: d, color: "#9e9c99" },
+    { label: "Derrotas", value: l, color: "#fa412d" },
+  ];
+  return (
+    <Paper sx={{ ...card, p: 2 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="baseline" mb={1.2}>
+        <Typography fontWeight={900}>Resultados</Typography>
+        <Typography color="text.secondary" fontSize="0.85rem">
+          ganas el {pct(w, t)}% · {t} partidas
+        </Typography>
+      </Stack>
+      <Stack direction="row" mb={1.4}>
+        {items.map((it) => (
+          <Box key={it.label} flex={1} textAlign="center">
+            <Typography fontWeight={900} fontSize={{ xs: "1.9rem", sm: "2.2rem" }} lineHeight={1.1} color={it.color}>
+              {it.value}
+            </Typography>
+            <Typography color="text.secondary" fontSize="0.85rem" fontWeight={700}>
+              {it.label}
+            </Typography>
+          </Box>
+        ))}
+      </Stack>
+      <ResultBar w={w} d={d} l={l} />
+    </Paper>
   );
 }
 
@@ -252,17 +284,14 @@ export default function StatsPage() {
           </Paper>
         ) : (
           <>
+            <ResultsCard w={record.w} d={record.d} l={record.l} />
+
             <Stack direction="row" spacing={1}>
-              <Metric label="Precisión media" value={fmt1(avgAcc)} />
+              <Metric label="Precisión media" value={fmt1(avgAcc)} sub="de tus jugadas" />
               <Metric
-                label="Rendimiento"
-                value={avgPerf ? String(Math.round(avgPerf)) : "—"}
-                sub={currentRating ? `tu rating actual: ${currentRating}` : undefined}
-              />
-              <Metric
-                label="Resultados"
-                value={`${record.w}-${record.d}-${record.l}`}
-                sub="G · T · P"
+                label="Tu rating"
+                value={currentRating ? String(currentRating) : "—"}
+                sub={avgPerf ? `juegas como ${Math.round(avgPerf)}` : undefined}
               />
             </Stack>
 
@@ -271,9 +300,21 @@ export default function StatsPage() {
                 variant="contained"
                 onClick={() => router.push("/train")}
                 startIcon={<Icon icon="mdi:target" />}
-                sx={{ py: 1.4, fontSize: "1.1rem", fontWeight: 900 }}
+                sx={{ py: 1.3, fontSize: "1.05rem", fontWeight: 900, whiteSpace: "nowrap" }}
               >
-                Entrenar con tus errores ({trainCount} ejercicios)
+                Entrenar con tus errores
+                <Box
+                  component="span"
+                  sx={{
+                    ml: 1,
+                    px: 1,
+                    borderRadius: "10px",
+                    fontSize: "0.8rem",
+                    backgroundColor: "rgba(0,0,0,.25)",
+                  }}
+                >
+                  {trainCount}
+                </Box>
               </Button>
             ) : null}
 
@@ -302,12 +343,14 @@ export default function StatsPage() {
                             sx={{ cursor: "pointer" }}
                             onClick={() => setOpenCat(openCat === c ? null : c)}
                           >
-                            <Typography fontWeight={800} flex={1}>
-                              {MISTAKE_LABELS[c].title}
-                            </Typography>
-                            <Typography color="text.secondary" fontSize="0.85rem">
-                              {stats!.categoryCounts[c]} · en {pct(stats!.categoryGames[c], n)}% de partidas
-                            </Typography>
+                            <Box flex={1} minWidth={0}>
+                              <Typography fontWeight={800} lineHeight={1.25}>
+                                {MISTAKE_LABELS[c].title}
+                              </Typography>
+                              <Typography color="text.secondary" fontSize="0.8rem">
+                                {stats!.categoryCounts[c]} veces · en el {pct(stats!.categoryGames[c], n)}% de tus partidas
+                              </Typography>
+                            </Box>
                             <Icon icon={openCat === c ? "mdi:chevron-up" : "mdi:chevron-down"} width={22} />
                           </Stack>
                           <LinearProgress
