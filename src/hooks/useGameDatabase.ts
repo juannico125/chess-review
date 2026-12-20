@@ -45,6 +45,9 @@ const rememberDeletedCloudId = (id: string) => {
   }
 };
 const fetchGamesAtom = atom<boolean>(false);
+// Partidas de GitHub ya guardadas en esta sesión (evita duplicados entre
+// la carga automática de la última partida y la sincronización)
+const importedCloudIds = new Set<string>();
 
 export const useGameDatabase = (shouldFetchGames?: boolean) => {
   const [db, setDb] = useState<IDBPDatabase<GameDatabaseSchema> | null>(null);
@@ -144,6 +147,7 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
       if (!db) return undefined;
       const all = await db.getAll("games");
       const byCloud = all.find((g) => g.cloudId === cloud.id);
+      importedCloudIds.add(cloud.id);
       if (byCloud) {
         if (!byCloud.eval) await db.put("games", { ...byCloud, eval: cloud.eval });
         return byCloud.id;
@@ -217,11 +221,11 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
           continue;
         }
         await withLock(async () => {
-          const all = await db.getAll("games");
-          if (all.some((g) => g.cloudId === meta.id)) return;
+          if (importedCloudIds.has(meta.id)) return;
           if (!moveKeys) {
+            // Se arma una sola vez: las partidas pegadas a mano, por jugadas
             moveKeys = new Map();
-            for (const g of all) {
+            for (const g of await db.getAll("games")) {
               if (g.cloudId) continue;
               try {
                 moveKeys.set(getGameFromPgn(g.pgn).history().join(" "), g);
@@ -243,10 +247,11 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
               savedAt: meta.endTime * 1000,
             } as Game);
           }
+          importedCloudIds.add(meta.id);
           added++;
         });
         onProgress(done);
-        if (added && added % 10 === 0) await loadGames();
+        if (added && added % 25 === 0) await loadGames();
       }
       await loadGames();
       return added;

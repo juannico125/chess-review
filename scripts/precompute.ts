@@ -24,7 +24,11 @@ import { GameEval, PositionEval } from "@/types/eval";
 const USER = (process.env.CHESSCOM_USER ?? "").trim().toLowerCase();
 const SITE_URL = (process.env.SITE_URL ?? "").replace(/\/$/, "");
 const OUT_DIR = process.env.OUT_DIR ?? "public/analyses";
-const MAX_GAMES = Number(process.env.MAX_GAMES ?? 20);
+// 0 = todas las partidas de la cuenta
+const MAX_GAMES = Number(process.env.MAX_GAMES ?? 0);
+// Cuántas partidas nuevas analizar como máximo por corrida (las más recientes
+// primero); las demás se analizan en las siguientes corridas.
+const MAX_NEW = Number(process.env.MAX_NEW ?? 150);
 const DEPTH = Number(process.env.DEPTH ?? 16);
 const MULTI_PV = 3;
 const STOCKFISH = process.env.STOCKFISH ?? "/usr/games/stockfish";
@@ -159,9 +163,10 @@ async function recentGames(): Promise<ChessComGame[]> {
   for (const url of list.slice().reverse()) {
     const month = await getJson<{ games: ChessComGame[] }>(url);
     games.push(...(month?.games ?? []).filter((g) => g.pgn && (g.rules ?? "chess") === "chess"));
-    if (games.length >= MAX_GAMES) break;
+    if (MAX_GAMES > 0 && games.length >= MAX_GAMES) break;
   }
-  return games.sort((a, b) => b.end_time - a.end_time).slice(0, MAX_GAMES);
+  const sorted = games.sort((a, b) => b.end_time - a.end_time);
+  return MAX_GAMES > 0 ? sorted.slice(0, MAX_GAMES) : sorted;
 }
 
 const gameId = (g: ChessComGame) => g.uuid || g.url?.split("/").pop() || String(g.end_time);
@@ -199,6 +204,7 @@ async function main() {
 
   const index: CloudGameMeta[] = [];
   let analyzed = 0;
+  let pending = 0;
   for (const g of games) {
     const id = gameId(g);
     const file = join(OUT_DIR, `${id}.json`);
@@ -210,6 +216,10 @@ async function main() {
       data = JSON.parse(readFileSync(file, "utf8"));
     }
 
+    if (!data?.eval && analyzed >= MAX_NEW) {
+      pending++;
+      continue;
+    }
     if (!data?.eval) {
       const t = Date.now();
       try {
@@ -253,7 +263,7 @@ async function main() {
     chesscomChanged ||
     index.length !== prevIds.size ||
     index.some((g) => !prevIds.has(g.id));
-  console.log(`Nuevas analizadas: ${analyzed}. ¿Cambios?: ${changed}`);
+  console.log(`Nuevas analizadas: ${analyzed}. Pendientes para la próxima: ${pending}. ¿Cambios?: ${changed}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changed}\n`);
 }
 

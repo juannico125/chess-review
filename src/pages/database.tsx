@@ -176,6 +176,8 @@ export default function GameHistory() {
   const { games, deleteGame } = useGameDatabase(true);
   const router = useRouter();
   const [search, setSearch] = useState("");
+  const PAGE = 30;
+  const [visible, setVisible] = useState(PAGE);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [menu, setMenu] = useState<{ anchor: HTMLElement; game: Game } | null>(null);
   const me = useMemo(() => (games.length ? getStoredChessComUser().toLowerCase() : ""), [games.length]);
@@ -256,7 +258,10 @@ export default function GameHistory() {
             size="small"
             placeholder="Buscar por jugador…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setVisible(PAGE);
+            }}
             sx={{ mb: 2 }}
           />
         )}
@@ -289,7 +294,7 @@ export default function GameHistory() {
           </Paper>
         ) : (
           <Stack spacing={1.2}>
-            {sortedGames.map((game) => {
+            {sortedGames.slice(0, visible).map((game) => {
               const r = describeResult(game, me);
               const style = OUTCOME_STYLE[r.outcome];
               const acc = game.eval?.accuracy;
@@ -389,6 +394,15 @@ export default function GameHistory() {
                 </Paper>
               );
             })}
+            {sortedGames.length > visible && (
+              <Button
+                variant="outlined"
+                onClick={() => setVisible((v) => v + PAGE)}
+                sx={{ py: 1.2, fontWeight: 800 }}
+              >
+                Ver más partidas ({sortedGames.length - visible} más)
+              </Button>
+            )}
             <Menu
               anchorEl={menu?.anchor}
               open={!!menu}

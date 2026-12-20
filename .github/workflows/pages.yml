@@ -54,7 +54,8 @@ jobs:
         run: npx tsx --tsconfig tsconfig.json scripts/precompute.ts
         env:
           OUT_DIR: public/analyses
-          MAX_GAMES: 100
+          MAX_GAMES: 0
+          MAX_NEW: 150
           DEPTH: 16
 
       - name: ¿Hay que publicar?
