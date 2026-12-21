@@ -51,7 +51,7 @@ export default function GameRecap() {
       </Grid>
 
       <Button variant="outlined" onClick={handleOpenGameAnalysis}>
-        Open game analysis
+        Abrir la revisión de la partida
       </Button>
     </Grid>
   );

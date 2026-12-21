@@ -26,7 +26,7 @@ export default function UndoMoveButton() {
 
   return (
     <Button variant="outlined" onClick={handleClick}>
-      Undo your last move
+      Deshacer tu última jugada
     </Button>
   );
 }

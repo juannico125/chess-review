@@ -5,7 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   # Pide revisar cada 10 minutos si jugaste partidas nuevas en Chess.com.
-  # GitHub no lo garantiza: en la práctica corre cada pocas horas.
+  # GitHub no lo garantiza: en la práctica corre cada ~6 horas. La página
+  # igual abre al instante tu última partida (la analiza el navegador).
   schedule:
     - cron: "*/10 * * * *"
 
@@ -29,8 +30,8 @@ jobs:
     outputs:
       deploy: ${{ steps.decide.outputs.deploy }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm

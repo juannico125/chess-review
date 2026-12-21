@@ -43,7 +43,7 @@ export default function PanelHeader() {
         <GamePanel />
         <LoadGame />
         <AnalyzeButton />
-        <LinearProgressBar value={evaluationProgress} label="Analyzing..." />
+        <LinearProgressBar value={evaluationProgress} label="Analizando..." />
       </Grid>
     </Grid>
   );

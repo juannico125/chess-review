@@ -9,7 +9,7 @@ export default function TimeControlChip({ timeControl }: Props) {
   if (!timeControl) return null;
 
   return (
-    <Tooltip title="Time Control">
+    <Tooltip title="Ritmo">
       <Chip
         icon={<Icon icon="material-symbols:timer-outline" />}
         label={timeControl}

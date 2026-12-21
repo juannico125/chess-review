@@ -109,12 +109,12 @@ export default function EngineSettingsDialog({ open, onClose }: Props) {
             size={{ xs: 12, sm: 5, md: 4 }}
           >
             <FormControl variant="outlined">
-              <InputLabel id="dialog-select-label">Engine</InputLabel>
+              <InputLabel id="dialog-select-label">Motor</InputLabel>
               <Select
                 labelId="dialog-select-label"
                 id="dialog-select"
                 displayEmpty
-                input={<OutlinedInput label="Engine" />}
+                input={<OutlinedInput label="Motor" />}
                 value={engineName}
                 onChange={(e) => setEngineName(e.target.value as EngineName)}
                 sx={{ width: 280, maxWidth: "100%" }}
@@ -133,7 +133,7 @@ export default function EngineSettingsDialog({ open, onClose }: Props) {
           </Grid>
 
           <Slider
-            label="Maximum depth"
+            label="Profundidad máxima"
             value={depth}
             setValue={setDepth}
             min={10}
@@ -142,7 +142,7 @@ export default function EngineSettingsDialog({ open, onClose }: Props) {
           />
 
           <Slider
-            label="Number of lines"
+            label="Número de líneas"
             value={multiPv}
             setValue={setMultiPv}
             min={2}
@@ -159,7 +159,7 @@ export default function EngineSettingsDialog({ open, onClose }: Props) {
             size={{ xs: 12, sm: 8, md: 9 }}
           >
             <Slider
-              label="Board hue"
+              label="Tono del tablero"
               value={boardHue}
               setValue={setBoardHue}
               min={0}
@@ -174,12 +174,12 @@ export default function EngineSettingsDialog({ open, onClose }: Props) {
             size={{ xs: 12, sm: 4, md: 3 }}
           >
             <FormControl variant="outlined">
-              <InputLabel id="dialog-select-label">Piece set</InputLabel>
+              <InputLabel id="dialog-select-label">Piezas</InputLabel>
               <Select
                 labelId="dialog-select-label"
                 id="dialog-select"
                 displayEmpty
-                input={<OutlinedInput label="Piece set" />}
+                input={<OutlinedInput label="Piezas" />}
                 value={pieceSet}
                 onChange={(e) =>
                   setPieceSet(e.target.value as (typeof PIECE_SETS)[number])
@@ -211,7 +211,7 @@ export default function EngineSettingsDialog({ open, onClose }: Props) {
             size={{ xs: 12, md: 11 }}
           >
             <Slider
-              label="Number of threads"
+              label="Número de hilos"
               value={engineWorkersNb}
               setValue={setEngineWorkersNb}
               min={1}
@@ -234,7 +234,7 @@ export default function EngineSettingsDialog({ open, onClose }: Props) {
       </DialogContent>
       <DialogActions sx={{ m: 1 }}>
         <Button variant="contained" onClick={onClose}>
-          Close
+          Cerrar
         </Button>
       </DialogActions>
     </Dialog>

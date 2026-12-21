@@ -104,7 +104,7 @@ export default function NewGameDialog({ open, onClose, setGame }: Props) {
       }}
     >
       <DialogTitle marginY={1} variant="h5">
-        {setGame ? "Load a game" : "Add a game to your database"}
+        {setGame ? "Cargar una partida" : "Agregar una partida al historial"}
       </DialogTitle>
       <DialogContent sx={{ padding: { xs: 2, md: 3 } }}>
         <Grid
@@ -115,12 +115,12 @@ export default function NewGameDialog({ open, onClose, setGame }: Props) {
           rowGap={2}
         >
           <FormControl sx={{ my: 1, mr: 2, width: 150 }}>
-            <InputLabel id="dialog-select-label">Game origin</InputLabel>
+            <InputLabel id="dialog-select-label">Origen de la partida</InputLabel>
             <Select
               labelId="dialog-select-label"
               id="dialog-select"
               displayEmpty
-              input={<OutlinedInput label="Game origin" />}
+              input={<OutlinedInput label="Origen de la partida" />}
               value={gameOrigin ?? ""}
               onChange={(e) => {
                 setGameOrigin(e.target.value as GameOrigin);
@@ -161,7 +161,7 @@ export default function NewGameDialog({ open, onClose, setGame }: Props) {
       </DialogContent>
       <DialogActions sx={{ m: 2 }}>
         <Button variant="outlined" onClick={handleClose}>
-          Cancel
+          Cancelar
         </Button>
         {gameOrigin === GameOrigin.Pgn && (
           <Button
@@ -171,7 +171,7 @@ export default function NewGameDialog({ open, onClose, setGame }: Props) {
               handleAddGame(pgn);
             }}
           >
-            Add
+            Agregar
           </Button>
         )}
       </DialogActions>

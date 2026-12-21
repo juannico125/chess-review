@@ -83,18 +83,9 @@ export default function NavBar({ darkMode, switchDarkMode }: Props) {
 
           <InstallAppButton />
 
+          {/* Código de esta página (basada en Chesskit, licencia GPL) */}
           <StyledIconButtonLink
-            href="https://discord.gg/Yr99abAcUr"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <IconButton color="inherit" component="span">
-              <Icon icon="ri:discord-fill" />
-            </IconButton>
-          </StyledIconButtonLink>
-
-          <StyledIconButtonLink
-            href="https://github.com/GuillaumeSD/Chesskit"
+            href="https://github.com/juannico125/chess-review"
             target="_blank"
             rel="noopener noreferrer"
             sx={{ ml: "min(0.6rem, 0.8vw)" }}

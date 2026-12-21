@@ -31,7 +31,7 @@ export default function GoToLastPositionButton() {
 
   return (
     <ToolbarButton
-      tooltip="Go to final position"
+      tooltip="Ir a la posición final"
       onClick={() => {
         if (isButtonDisabled) return;
         setBoardPgn(game.pgn());
