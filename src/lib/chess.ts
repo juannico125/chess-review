@@ -8,6 +8,9 @@ import { Piece } from "react-chessboard/dist/chessboard/types";
 export const getEvaluateGameParams = (game: Chess): EvaluateGameParams => {
   const history = game.history({ verbose: true });
 
+  // Partida sin jugadas (abandonada antes de empezar): solo la posición inicial
+  if (!history.length) return { fens: [game.fen()], uciMoves: [] };
+
   const fens = history.map((move) => move.before);
   fens.push(history[history.length - 1].after);
 

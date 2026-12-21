@@ -2,7 +2,8 @@ import { Box, Stack, Typography } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { useAtomValue } from "jotai";
 import { useMemo } from "react";
-import { boardAtom, currentPositionAtom } from "@/sections/analysis/states";
+import { boardAtom, currentPositionAtom, gameAtom } from "@/sections/analysis/states";
+import { getStoredChessComUser } from "@/lib/cloudGames";
 import { MoveClassification } from "@/types/enums";
 import CoachRow, { ClassIcon } from "./CoachRow";
 import {
@@ -87,12 +88,23 @@ export default function ReviewCoach({ fixedHeight }: { fixedHeight?: number } = 
   const prevMove = k > 1 ? history[k - 2] : undefined;
   const current = useAtomValue(currentPositionAtom);
   const board = useAtomValue(boardAtom);
+  const game = useAtomValue(gameAtom);
+  // ¿Con qué color juegas tú en esta partida? (para hablarte a ti también en las jugadas del rival)
+  const mySide = useMemo(() => {
+    const me = getStoredChessComUser().trim().toLowerCase();
+    if (!me) return undefined;
+    const h = game.getHeaders();
+    if (h.White?.toLowerCase() === me) return "w";
+    if (h.Black?.toLowerCase() === me) return "b";
+    return undefined;
+  }, [game]);
 
   if (!move) {
     return <CoachRow fixedHeight={fixedHeight} title="Posición inicial">Toca «Siguiente» para empezar la revisión.</CoachRow>;
   }
 
   const side = move.color === "w" ? "las blancas" : "las negras";
+  const rival = mySide !== undefined && move.color !== mySide;
 
   if (isExploring) {
     const cls = current.eval?.moveClassification;
@@ -109,7 +121,7 @@ export default function ReviewCoach({ fixedHeight }: { fixedHeight?: number } = 
   }
 
   if (state.sub === "best") {
-    const best = explainBest(move.before, before, prevMove);
+    const best = explainBest(move.before, before, prevMove, rival);
     return (
       <CoachRow fixedHeight={fixedHeight}
         icon={<ClassIcon cls={MoveClassification.Best} />}
@@ -141,7 +153,7 @@ export default function ReviewCoach({ fixedHeight }: { fixedHeight?: number } = 
         }
         evalLabel={after?.lines?.[0] ? evalLabel(after.lines[0]) : undefined}
       >
-        {explainContinuation({ move, prevMove, before, after })}
+        {explainContinuation({ move, prevMove, before, after, rival })}
         <LineChips fen={move.after} uci={afterLine} step={state.step} onStep={actions.setStep} />
       </CoachRow>
     );
@@ -185,7 +197,7 @@ export default function ReviewCoach({ fixedHeight }: { fixedHeight?: number } = 
       evalLabel={after?.lines?.[0] ? evalLabel(after.lines[0]) : undefined}
     >
       <Typography component="span" fontSize="inherit" fontWeight="inherit">
-        {explainMove({ move, prevMove, before, after })}
+        {explainMove({ move, prevMove, before, after, rival })}
       </Typography>
       {k === 0 && null}
     </CoachRow>
