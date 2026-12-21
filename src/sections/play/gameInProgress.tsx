@@ -38,7 +38,7 @@ export default function GameInProgress() {
         gap={2}
         size={12}
       >
-        <Typography>Game in progress</Typography>
+        <Typography>Partida en curso</Typography>
         <CircularProgress size={20} color="info" />
       </Grid>
 
@@ -48,7 +48,7 @@ export default function GameInProgress() {
 
       <Grid container justifyContent="center" alignItems="center" size={12}>
         <Button variant="outlined" onClick={handleResign}>
-          Resign
+          Rendirse
         </Button>
       </Grid>
     </Grid>

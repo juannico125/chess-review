@@ -20,7 +20,7 @@ export default function LoadGameButton({ setGame, label, size }: Props) {
         size={size}
       >
         <Typography fontSize="0.9em" fontWeight="500" lineHeight="1.4em">
-          {label || "Add game"}
+          {label || "Agregar partida"}
         </Typography>
       </Button>
 

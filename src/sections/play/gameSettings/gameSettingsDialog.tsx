@@ -145,7 +145,7 @@ export default function GameSettingsDialog({ open, onClose }: Props) {
                 labelId="dialog-select-label"
                 id="dialog-select"
                 displayEmpty
-                input={<OutlinedInput label="Engine" />}
+                input={<OutlinedInput label="Motor" />}
                 value={engineName}
                 onChange={(e) => setEngineName(e.target.value as EngineName)}
                 sx={{ width: 280, maxWidth: "100%" }}
@@ -164,7 +164,7 @@ export default function GameSettingsDialog({ open, onClose }: Props) {
           </Grid>
 
           <Slider
-            label="Bot Elo rating"
+            label="Elo del bot"
             value={engineElo}
             setValue={setEngineElo}
             min={1320}
@@ -196,7 +196,7 @@ export default function GameSettingsDialog({ open, onClose }: Props) {
 
           <FormControl fullWidth>
             <TextField
-              label="Optional starting position (FEN or PGN)"
+              label="Posición inicial opcional (FEN o PGN)"
               variant="outlined"
               multiline
               value={startingPositionInput}
@@ -222,7 +222,7 @@ export default function GameSettingsDialog({ open, onClose }: Props) {
           Cancel
         </Button>
         <Button variant="contained" onClick={handleGameStart}>
-          Start game
+          Empezar partida
         </Button>
       </DialogActions>
     </Dialog>

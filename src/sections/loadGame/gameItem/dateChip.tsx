@@ -9,7 +9,7 @@ export default function DateChip({ date }: Props) {
   if (!date) return null;
 
   return (
-    <Tooltip title="Date Played">
+    <Tooltip title="Fecha">
       <Chip
         icon={<Icon icon="material-symbols:calendar-today" />}
         label={date}

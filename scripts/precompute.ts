@@ -170,6 +170,15 @@ async function recentGames(): Promise<ChessComGame[]> {
 }
 
 const gameId = (g: ChessComGame) => g.uuid || g.url?.split("/").pop() || String(g.end_time);
+const hasMoves = (pgn: string) => {
+  try {
+    const c = new Chess();
+    c.loadPgn(normalizePgn(pgn));
+    return c.history().length > 0;
+  } catch {
+    return true; // que el análisis muestre el error
+  }
+};
 const resultOf = (pgn: string) => pgn.match(/\[Result "(.*?)"]/)?.[1];
 
 // ---------------- Main ----------------
@@ -205,8 +214,14 @@ async function main() {
   const index: CloudGameMeta[] = [];
   let analyzed = 0;
   let pending = 0;
+  let empty = 0;
   for (const g of games) {
     const id = gameId(g);
+    // Partidas abandonadas antes de la primera jugada: no hay nada que analizar
+    if (!hasMoves(g.pgn!)) {
+      empty++;
+      continue;
+    }
     const file = join(OUT_DIR, `${id}.json`);
     let data: { id: string; url?: string; pgn: string; eval: GameEval } | null = null;
 
@@ -263,7 +278,9 @@ async function main() {
     chesscomChanged ||
     index.length !== prevIds.size ||
     index.some((g) => !prevIds.has(g.id));
-  console.log(`Nuevas analizadas: ${analyzed}. Pendientes para la próxima: ${pending}. ¿Cambios?: ${changed}`);
+  console.log(
+    `Nuevas analizadas: ${analyzed}. Pendientes para la próxima: ${pending}. Sin jugadas (omitidas): ${empty}. ¿Cambios?: ${changed}`
+  );
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changed}\n`);
 }
 

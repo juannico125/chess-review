@@ -24,7 +24,7 @@ export default function GamePgnInput({ pgn, setPgn }: Props) {
   return (
     <FormControl fullWidth>
       <TextField
-        label="Enter PGN here..."
+        label="Pega aquí el PGN..."
         variant="outlined"
         multiline
         value={pgn}

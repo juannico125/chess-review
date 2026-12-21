@@ -121,7 +121,7 @@ export default function ChessComInput({ onSelect }: Props) {
           renderInput={(params) => (
             <TextField
               {...params}
-              label="Enter your Chess.com username..."
+              label="Tu usuario de Chess.com..."
               variant="outlined"
             />
           )}

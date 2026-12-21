@@ -120,7 +120,7 @@ export default function LichessInput({ onSelect }: Props) {
           renderInput={(params) => (
             <TextField
               {...params}
-              label="Enter your Lichess username..."
+              label="Tu usuario de Lichess..."
               variant="outlined"
             />
           )}

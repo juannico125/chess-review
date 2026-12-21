@@ -38,7 +38,8 @@ export default function AutoOpenLatest() {
       const fetchLive = (user: string) =>
         Promise.race<Live | undefined>([
           getChessComUserRecentGames(user)
-            .then((g) => g[0])
+            // Salta las partidas abandonadas antes de la primera jugada
+            .then((g) => g.find((x) => /(^|\s)1\.\s*[a-hKQRBNO]/.test(x.pgn ?? "")))
             .catch(() => undefined),
           // No hacemos esperar más de 2,5 s: si Chess.com tarda, usamos lo de GitHub
           new Promise((res) => setTimeout(() => res(undefined), 2500)),

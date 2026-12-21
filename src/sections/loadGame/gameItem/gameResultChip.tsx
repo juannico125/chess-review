@@ -47,7 +47,7 @@ const getResultSpecs = (
     (result === "0-1" && perspectiveUserColor === "black")
   ) {
     return {
-      label: result === "1-0" ? "White won" : "Black won",
+      label: result === "1-0" ? "Ganan blancas" : "Ganan negras",
       color: theme.palette.success.main,
       bgColor: `${theme.palette.success.main}1A`,
     };
@@ -58,7 +58,7 @@ const getResultSpecs = (
     (result === "0-1" && perspectiveUserColor === "white")
   ) {
     return {
-      label: result === "1-0" ? "White won" : "Black won",
+      label: result === "1-0" ? "Ganan blancas" : "Ganan negras",
       color: theme.palette.error.main,
       bgColor: `${theme.palette.error.main}1A`,
     };
