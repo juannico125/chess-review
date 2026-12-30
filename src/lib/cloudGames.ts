@@ -31,7 +31,9 @@ export interface CloudGame {
 
 export const fetchCloudIndex = async (): Promise<CloudIndex | null> => {
   try {
-    const res = await fetch(`${base}/analyses/index.json`, { cache: "no-cache" });
+    const res = await fetch(`${base}/analyses/index.json`, {
+      cache: "no-cache",
+    });
     if (!res.ok) return null;
     return (await res.json()) as CloudIndex;
   } catch {
@@ -61,8 +63,67 @@ export const getStoredChessComUser = (): string => {
 
 export const setStoredChessComUser = (name: string) => {
   try {
-    if (!getStoredChessComUser()) window.localStorage.setItem("chesscom-username", JSON.stringify(name));
+    if (!getStoredChessComUser())
+      window.localStorage.setItem("chesscom-username", JSON.stringify(name));
   } catch {
     /* sin almacenamiento */
   }
+};
+
+/** Partida de Chess.com que GitHub todavía no analizó. */
+export interface LiveGameMeta {
+  id: string;
+  pgn: string;
+  endTime: number;
+}
+
+const monthUrl = (user: string, d: Date) =>
+  `https://api.chess.com/pub/player/${encodeURIComponent(user)}/games/${d.getUTCFullYear()}/${String(
+    d.getUTCMonth() + 1
+  ).padStart(2, "0")}`;
+
+/**
+ * Partidas de Chess.com terminadas después de `after` (segundos), las más
+ * recientes primero. GitHub solo analiza cada pocas horas, así que estas
+ * todavía no están en index.json.
+ */
+export const fetchLiveGamesAfter = async (
+  user: string,
+  after: number
+): Promise<LiveGameMeta[]> => {
+  const now = new Date();
+  const months = [now];
+  // Si lo último analizado es del mes anterior, revisa también ese mes
+  const startOfMonth =
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) / 1000;
+  if (after < startOfMonth)
+    months.push(
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
+    );
+  const out: LiveGameMeta[] = [];
+  for (const m of months) {
+    try {
+      const res = await fetch(monthUrl(user, m));
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        games?: {
+          uuid?: string;
+          url?: string;
+          pgn?: string;
+          end_time?: number;
+          rules?: string;
+        }[];
+      };
+      for (const g of data.games ?? []) {
+        if (!g.pgn || !g.end_time || g.end_time <= after) continue;
+        if ((g.rules ?? "chess") !== "chess") continue;
+        if (!/\n1\. /.test(g.pgn)) continue; // sin jugadas
+        const id = g.uuid || g.url?.split("/").pop();
+        if (id) out.push({ id, pgn: g.pgn, endTime: g.end_time });
+      }
+    } catch {
+      /* sin conexión con Chess.com: se queda con lo de GitHub */
+    }
+  }
+  return out.sort((a, b) => b.endTime - a.endTime);
 };

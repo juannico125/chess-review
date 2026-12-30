@@ -1,5 +1,5 @@
 import { formatGameToDatabase, getGameFromPgn } from "@/lib/chess";
-import { CloudGame } from "@/lib/cloudGames";
+import { CloudGame, LiveGameMeta } from "@/lib/cloudGames";
 import { GameEval } from "@/types/eval";
 import { Game } from "@/types/game";
 import { Chess } from "chess.js";
@@ -18,7 +18,7 @@ interface GameDatabaseSchema extends DBSchema {
 const gamesAtom = atom<Game[]>([]);
 // Las importaciones se hacen de una en una para no duplicar partidas
 let importLock: Promise<unknown> = Promise.resolve();
-const withLock = <T,>(fn: () => Promise<T>): Promise<T> => {
+const withLock = <T>(fn: () => Promise<T>): Promise<T> => {
   const run = importLock.then(fn);
   importLock = run.catch(() => undefined);
   return run;
@@ -30,7 +30,9 @@ export const cloudSyncAtom = atom<{ done: number; total: number } | null>(null);
 const DELETED_KEY = "deleted-cloud-ids";
 const getDeletedCloudIds = (): Set<string> => {
   try {
-    return new Set(JSON.parse(localStorage.getItem(DELETED_KEY) ?? "[]") as string[]);
+    return new Set(
+      JSON.parse(localStorage.getItem(DELETED_KEY) ?? "[]") as string[]
+    );
   } catch {
     return new Set();
   }
@@ -149,7 +151,8 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
       const byCloud = all.find((g) => g.cloudId === cloud.id);
       importedCloudIds.add(cloud.id);
       if (byCloud) {
-        if (!byCloud.eval) await db.put("games", { ...byCloud, eval: cloud.eval });
+        if (!byCloud.eval)
+          await db.put("games", { ...byCloud, eval: cloud.eval });
         return byCloud.id;
       }
       const chess = getGameFromPgn(cloud.pgn);
@@ -162,7 +165,11 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
         }
       });
       if (byMoves) {
-        await db.put("games", { ...byMoves, cloudId: cloud.id, eval: byMoves.eval ?? cloud.eval });
+        await db.put("games", {
+          ...byMoves,
+          cloudId: cloud.id,
+          eval: byMoves.eval ?? cloud.eval,
+        });
         return byMoves.id;
       }
       const toAdd = {
@@ -182,7 +189,11 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
    */
   const syncCloudGames = useCallback(
     async (
-      metas: { id: string; endTime: number; chesscomAccuracy?: GameEval["chesscomAccuracy"] }[],
+      metas: {
+        id: string;
+        endTime: number;
+        chesscomAccuracy?: GameEval["chesscomAccuracy"];
+      }[],
       fetchGame: (id: string) => Promise<CloudGame | null>,
       onProgress: (done: number) => void
     ) => {
@@ -194,18 +205,36 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
       const known = new Set<string>();
       const metaById = new Map(metas.map((m) => [m.id, m]));
       let patched = 0;
+      // Partidas traídas de Chess.com antes de que GitHub las analizara
+      const needEval: Game[] = [];
       for (const g of await db.getAll("games")) {
         if (!g.cloudId) continue;
         known.add(g.cloudId);
+        if (!g.eval && metaById.has(g.cloudId)) needEval.push(g);
         // Añade la precisión de Chess.com a partidas que ya estaban guardadas
         const cc = metaById.get(g.cloudId)?.chesscomAccuracy;
         if (cc && g.eval && !g.eval.chesscomAccuracy) {
-          await db.put("games", { ...g, eval: { ...g.eval, chesscomAccuracy: cc } });
+          await db.put("games", {
+            ...g,
+            eval: { ...g.eval, chesscomAccuracy: cc },
+          });
           patched++;
         }
       }
+      for (const g of needEval) {
+        const cloud = await fetchGame(g.cloudId!);
+        if (!cloud?.eval) continue;
+        await withLock(async () => {
+          const current = await db.get("games", g.id);
+          if (current && !current.eval)
+            await db.put("games", { ...current, eval: cloud.eval });
+        });
+        patched++;
+      }
       const deleted = getDeletedCloudIds();
-      const pending = metas.filter((m) => !known.has(m.id) && !deleted.has(m.id));
+      const pending = metas.filter(
+        (m) => !known.has(m.id) && !deleted.has(m.id)
+      );
       if (!pending.length) {
         onProgress(metas.length);
         if (patched) await loadGames();
@@ -237,7 +266,11 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
           const chess = getGameFromPgn(cloud.pgn);
           const existing = moveKeys.get(chess.history().join(" "));
           if (existing) {
-            await db.put("games", { ...existing, cloudId: cloud.id, eval: existing.eval ?? cloud.eval });
+            await db.put("games", {
+              ...existing,
+              cloudId: cloud.id,
+              eval: existing.eval ?? cloud.eval,
+            });
             moveKeys.delete(chess.history().join(" "));
           } else {
             await db.add("games", {
@@ -256,6 +289,68 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
       await loadGames();
       return added;
     },
+    [db, loadGames]
+  );
+
+  /**
+   * Guarda en el historial, sin analizar, las partidas de Chess.com que GitHub
+   * aún no procesó. Se analizan al abrirlas, o les llega el análisis de GitHub
+   * en una sincronización posterior.
+   */
+  const importLiveGames = useCallback(
+    (live: LiveGameMeta[]): Promise<number> =>
+      withLock(async () => {
+        if (!db || !live.length) return 0;
+        const all = await db.getAll("games");
+        const known = new Set(all.map((g) => g.cloudId).filter(Boolean));
+        const deleted = getDeletedCloudIds();
+        const todo = live.filter(
+          (g) =>
+            !known.has(g.id) &&
+            !deleted.has(g.id) &&
+            !importedCloudIds.has(g.id)
+        );
+        if (!todo.length) return 0;
+        // Partidas ya guardadas a mano (p. ej. la última, analizada en el navegador)
+        const byMoves = new Map<string, Game>();
+        for (const g of all) {
+          if (g.cloudId) continue;
+          try {
+            byMoves.set(getGameFromPgn(g.pgn).history().join(" "), g);
+          } catch {
+            /* PGN inválido */
+          }
+        }
+        let added = 0;
+        for (const g of todo) {
+          let chess: Chess;
+          try {
+            chess = getGameFromPgn(g.pgn);
+          } catch {
+            continue;
+          }
+          const key = chess.history().join(" ");
+          const existing = byMoves.get(key);
+          if (existing) {
+            await db.put("games", {
+              ...existing,
+              cloudId: g.id,
+              savedAt: existing.savedAt ?? g.endTime * 1000,
+            });
+            byMoves.delete(key);
+          } else {
+            await db.add("games", {
+              ...formatGameToDatabase(chess),
+              cloudId: g.id,
+              savedAt: g.endTime * 1000,
+            } as Game);
+          }
+          importedCloudIds.add(g.id);
+          added++;
+        }
+        await loadGames();
+        return added;
+      }),
     [db, loadGames]
   );
 
@@ -313,6 +408,7 @@ export const useGameDatabase = (shouldFetchGames?: boolean) => {
     findGameIdByMoves,
     importCloudGame,
     syncCloudGames,
+    importLiveGames,
     hasCloudGame,
     reloadGames: loadGames,
     getGame,
